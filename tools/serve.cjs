@@ -1,0 +1,28 @@
+const http = require('node:http'),
+  fs = require('node:fs'),
+  path = require('node:path')
+const port = Number(process.env.PORT || 4173)
+const resources = {
+  'index.html': 'text/html;charset=utf-8',
+  'cover.jpg': 'image/jpeg',
+  'assets/sunset.jpg': 'image/jpeg',
+  'assets/kelp.jpg': 'image/jpeg',
+  'assets/lite.json': 'application/json',
+  'assets/asset.json': 'application/json',
+}
+http
+  .createServer((req, res) => {
+    const name = req.url.split('?')[0].slice(1) || 'index.html'
+    if (!Object.hasOwn(resources, name)) return res.writeHead(404).end()
+    const file = path.join(__dirname, '..', name)
+    fs.stat(file, (err, s) => {
+      if (err) return res.writeHead(404).end()
+      res.writeHead(200, {
+        'Content-Type': resources[name],
+        'Content-Length': s.size,
+        'Cache-Control': 'no-store',
+      })
+      fs.createReadStream(file).pipe(res)
+    })
+  })
+  .listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port + '/'))
