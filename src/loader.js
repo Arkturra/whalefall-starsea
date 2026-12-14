@@ -70,7 +70,7 @@ export async function prepare() {
   await atStage('正在载入鲸鱼女孩', 20)
   const asset = await fetchAsset()
   if (boot.stopped) return
-  await atStage('正在展开骨骼', 57)
+  await atStage('正在展开角色模型', 57)
   let geo
   try {
     geo = await unzip(asset.data)
@@ -90,7 +90,7 @@ export async function prepare() {
     }
   }
   await Promise.all(Array.from({ length: 2 }, decode))
-  await atStage('正在连接关节', 80)
+  await atStage('正在唤醒泳姿', 80)
   return { geo, textures }
 }
 export { atStage }

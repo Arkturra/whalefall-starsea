@@ -27,7 +27,7 @@
 
 ## 如果无法进入
 
-- 正常载入时，深蓝背景上显示一颗呼吸的星和“正在潜入鲸落星海”。超过 12 秒会显示当前进度、重试和画廊入口。若遇到旧页面缓存，刷新页面或用新的浏览器窗口打开链接。
+- 加载页采用纯海洋蓝背景。星光进度条显示角色下载、贴图解码和场景绘制的进度。首帧就绪后自动进入海底。超过 12 秒可以继续等待、重试或先看画廊。
 - 3D 需要 WebGL 2。若进入画廊并看到图形支持提示，在 Edge 的设置中搜索“图形加速”，确认启用后重启浏览器。设备仍无法建立图形上下文时，可以浏览三幅实景。
 - NET 表示下载失败，DATA 表示资源读取或解压失败，IMAGE 表示贴图解码超时或失败。GPU 表示图形连接中断，SHADER 表示光影编译失败。遇到问题时请记录浏览器版本、提示文字及错误码。
 - [查看本机帧率](https://arkturra.github.io/whalefall-starsea/?stats=1) 会显示画布分辨率、提交的三角面数、绘制调用次数和帧率。统计仅在本地显示。
@@ -49,7 +49,7 @@ npm start
 
 | 路径 | 内容 |
 | --- | --- |
-| [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js) | 启动检测、故障恢复、下载、解压、贴图解码 |
+| [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js)、[src/overture.css](src/overture.css) | 加载页、启动检测、故障恢复、下载、解压、贴图解码 |
 | [src/core.js](src/core.js)、[src/main.js](src/main.js) | 水体与星海着色器、辉光、镜头、手势和自适应分辨率 |
 | [src/girl.js](src/girl.js)、[src/stroke.js](src/stroke.js)、[src/articulation.js](src/articulation.js)、[src/current.js](src/current.js) | 游泳、腕掌联动、关节、骨骼蒙皮与水下布料解算 |
 | [src/steering.js](src/steering.js) | 区分环视和长按，按滑动距离设定航向与高度 |

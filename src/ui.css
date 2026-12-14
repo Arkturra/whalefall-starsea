@@ -465,38 +465,10 @@ p {
   line-height: 1.8;
   color: #90aabf;
 }
-#veil {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-direction: column;
-  background: radial-gradient(ellipse at 50% 0, #09335a, #020a1d 78%);
-  transition: opacity 0.74s;
-  letter-spacing: 0.29em;
-  font: 17px var(--serif);
-  letter-spacing: 0.29em;
-  gap: 22px;
-}
-.loader {
-  font-size: 34px;
-  color: var(--gold);
-  text-shadow: 0 0 34px #86e6ff;
-  animation: pulse 1.36s ease-in-out infinite alternate;
-}
-#veil.out {
-  opacity: 0;
-  pointer-events: none;
-}
 @keyframes rise {
   from {
     transform: translateY(8px);
     opacity: 0;
-  }
-}
-@keyframes pulse {
-  to {
-    opacity: 0.36;
-    transform: scale(0.74);
   }
 }
 @media (max-width: 930px) {

@@ -60,7 +60,7 @@ async function build() {
         )
       : paths
     const boot = bundle('boot.js', { __PHOTOS__: JSON.stringify(photos) })
-    const css = source('src/ui.css') + '\n' + source('src/arrival.css')
+    const css = source('src/ui.css') + '\n' + source('src/arrival.css') + '\n' + source('src/overture.css')
     let data = ''
     if (offline) {
       data = '<script type="application/json" id="model">' + full + '</script>'
@@ -73,6 +73,7 @@ async function build() {
           '</script>'
     }
     return template
+      .replace('<!--CREST-->', () => mark)
       .replace('/*STYLE*/', () => css)
       .replace('/*BOOT*/', () => script(boot))
       .replace('<!--DATA-->', () => data)

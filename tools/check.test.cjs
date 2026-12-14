@@ -109,13 +109,20 @@ test('web entry is self-contained except for same-origin model, images and audio
   for (const [, js] of blocks) new vm.Script(js)
   for (const file of ['THREE-LICENSE.txt', 'FFLATE-LICENSE.txt']) assert.ok(web.includes(read(file)))
 })
-test('one full-detail asset, old loading screen, edge antialiasing', () => {
+test('original v1.2.1 model with edge antialiasing', () => {
   assert.equal(full.bones.length, 688)
   assert.equal(full.morph.length, 4)
   assert.equal(Buffer.from(full.ix, 'base64').length / 12, 198227)
-  assert.ok(web.includes('正在潜入鲸落星海') && web.includes('c=smoothEdge(v,c);'))
-  assert.ok(web.includes('<div class="loader">✦</div>') && web.includes('id="hint" hidden'))
+  assert.ok(web.includes('c=smoothEdge(v,c);'))
+  assert.doesNotMatch(web, /Bloomers|Starsea lining/i)
   assert.doesNotMatch(web, /assets\/lite\.json|quality=lite|流畅模式|id="splash"|id="rail"/)
+})
+test('solid ocean loading screen has a progressbar and needs no illustration download', () => {
+  assert.match(web, /id="soundings" role="progressbar"/)
+  assert.ok(web.includes('id="hint" hidden'))
+  assert.match(web, /class="sea-crest"[^>]*><svg/)
+  assert.doesNotMatch(web, /__TIDE_|assets\/tide|tide-art|<!--CREST-->/)
+  assert.doesNotMatch(read('src/overture.css'), /url\(/)
 })
 for (const f of files)
   test(f + ' contains a consistent rig and ten working textures', async () => {

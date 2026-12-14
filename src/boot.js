@@ -14,10 +14,13 @@
   const titles = ['星海相遇', '翡翠藻林', '暮光掠影']
   const veil = byId('veil'),
     gallery = byId('gallery'),
-    hint = byId('hint')
+    hint = byId('hint'),
+    progress = byId('soundings'),
+    status = byId('status'),
+    reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let timeout,
-    slow = false,
-    progress = ''
+    shown = 0
+  byId('hud').inert = true
   const entry = new URL(location.href)
   entry.searchParams.delete('quality')
   byId('backTo3D').href = entry.href
@@ -61,9 +64,18 @@
     }
   }
   function stage(msg, value) {
-    if (dive.stopped) return
-    progress = msg + '　·　' + value + '%'
-    if (slow) hint.textContent = progress
+    if (dive.stopped || dive.ready || value < shown) return
+    shown = value
+    if (status.textContent !== msg) status.textContent = msg
+    progress.setAttribute('aria-valuenow', shown)
+    byId('waterline').style.width = shown + '%'
+    byId('percent').textContent = shown + '%'
+  }
+  function offerHelp(message) {
+    veil.classList.add('recovery')
+    hint.hidden = false
+    hint.textContent = message
+    byId('retry').hidden = false
   }
   function fail(reason, code = 'START') {
     if (dive.stopped) return
@@ -73,19 +85,25 @@
     veil.hidden = false
     veil.classList.remove('out')
     if (byId('guide').open) byId('guide').close()
-    byId('status').textContent = reason
-    hint.hidden = false
-    hint.textContent = code + '　·　请重试，或先欣赏画廊'
-    byId('retry').hidden = false
+    veil.classList.add('failed')
+    byId('hud').inert = true
+    status.textContent = reason
+    offerHelp(code + '　·　请重试，或先欣赏画廊')
   }
   dive.finish = () => {
     if (dive.stopped) return
     clearTimeout(timeout)
+    stage('海域已就绪', 100)
     dive.ready = true
+    byId('hud').inert = false
+    byId('retry').hidden = hint.hidden = true
     veil.classList.add('out')
-    setTimeout(() => {
-      if (!dive.stopped) veil.hidden = true
-    }, 800)
+    setTimeout(
+      () => {
+        if (!dive.stopped) veil.hidden = true
+      },
+      reduced ? 0 : 800,
+    )
   }
   addEventListener('error', () => {
     if (!dive.ready) fail('启动程序遇到问题，请刷新后重试', 'SCRIPT')
@@ -120,10 +138,7 @@
   }
   timeout = setTimeout(() => {
     if (dive.ready || dive.stopped) return
-    slow = true
-    hint.hidden = false
-    hint.textContent = progress
-    byId('retry').hidden = false
+    offerHelp('载入时间较长，可以继续等待或重试')
   }, 12000)
   stage('正在唤醒海洋', 12)
 })()
