@@ -7,8 +7,6 @@ const resources = {
   'cover.jpg': 'image/jpeg',
   'assets/sunset.jpg': 'image/jpeg',
   'assets/kelp.jpg': 'image/jpeg',
-  'assets/tide.webp': 'image/webp',
-  'assets/tide-tall.webp': 'image/webp',
   ...Object.fromEntries(
     ['ocean', 'call0', 'call1', 'call2'].map((n) => ['assets/' + n + '.wav', 'audio/wav']),
   ),

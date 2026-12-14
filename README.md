@@ -27,7 +27,7 @@
 
 ## 如果无法进入
 
-- 加载页按横竖屏选择鲸鱼插画。星光进度条显示当前阶段，涵盖角色下载、贴图解码和场景绘制。首帧就绪后自动进入海底。超过 12 秒可以继续等待、重试或先看画廊。
+- 加载页采用纯海洋蓝背景。星光进度条显示角色下载、贴图解码和场景绘制的进度。首帧就绪后自动进入海底。超过 12 秒可以继续等待、重试或先看画廊。
 - 3D 需要 WebGL 2。若进入画廊并看到图形支持提示，在 Edge 的设置中搜索“图形加速”，确认启用后重启浏览器。设备仍无法建立图形上下文时，可以浏览三幅实景。
 - NET 表示下载失败，DATA 表示资源读取或解压失败，IMAGE 表示贴图解码超时或失败。GPU 表示图形连接中断，SHADER 表示光影编译失败。遇到问题时请记录浏览器版本、提示文字及错误码。
 - [查看本机帧率](https://arkturra.github.io/whalefall-starsea/?stats=1) 会显示画布分辨率、提交的三角面数、绘制调用次数和帧率。统计仅在本地显示。
@@ -56,7 +56,7 @@ npm start
 | [src/whale.js](src/whale.js)、[src/life.js](src/life.js)、[src/wildlife.js](src/wildlife.js)、[src/biomes.js](src/biomes.js) | 巨鲸、鱼群与海域生成、视锥剔除 |
 | [src/audio.js](src/audio.js)、[src/song.js](src/song.js)、[tools/sound.cjs](tools/sound.cjs) | 构建时预生成三段鲸歌和可循环的深海白噪，播放时按设备采样率解码与交叉淡化 |
 | [src](src) 中的 HTML、CSS 和 ui.js | 导航、画廊与探索指南 |
-| [assets](assets) | 高清运行时模型、音轨、画廊图片和横竖屏加载插画。模型含 688 根骨骼、四组表情、蒙皮和十张 WebP 贴图 |
+| [assets](assets) | 高清运行时模型、音轨和画廊图片。模型含 688 根骨骼、四组表情、蒙皮和十张 WebP 贴图 |
 | [tools](tools) | PMX 读取、纹理转换、音频生成、打包、静态服务与测试 |
 
 ### 角色来源与使用

@@ -115,25 +115,6 @@
     showGallery('三幅来自旅途中的海域实景。')
     return
   }
-  // Composited CSS motes keep moving during model decoding. No render loop
-  // or additional WebGL context is needed on the loading screen.
-  if (!reduced) {
-    const motes = byId('drift')
-    for (let i = 0; i < (innerWidth < 600 ? 26 : 54); i++) {
-      const mote = document.createElement('i')
-      mote.style.cssText =
-        'left:' +
-        ((i * 61.8 + 7) % 100) +
-        '%;top:' +
-        ((i * 27.16 + 36) % 114) +
-        '%;animation-delay:-' +
-        i * 1.31 +
-        's;animation-duration:' +
-        (6 + (i % 7)) +
-        's'
-      motes.appendChild(mote)
-    }
-  }
   const canvas = byId('ocean')
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()

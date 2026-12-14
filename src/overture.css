@@ -1,13 +1,14 @@
-/* First light. The artwork, dust and live labels fade as a single layer. */
+/* A single deep blue field behind the original whale emblem. */
 #veil {
   --star: #ffe1a1;
-  --title: clamp(44px, min(9.5vh, 8.2vw), 104px);
-  --horizon: 51%;
-  isolation: isolate;
+  --title: clamp(36px, min(8.5vh, 12.5vw), 88px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   z-index: 30;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  background: radial-gradient(ellipse at 62% -25%, #107bb1, #082c61 37%, #031233 85%);
+  background: #043451;
   text-align: center;
   transition: opacity 0.74s ease-in-out;
 }
@@ -15,95 +16,26 @@
   opacity: 0;
   pointer-events: none;
 }
-.tide-art,
-#drift {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: -1;
+.overture {
+  width: 100%;
+  margin: auto;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(6vh, env(safe-area-inset-bottom));
 }
-.tide-art {
-  background:
-    linear-gradient(transparent 29%, #030c2833 49%, #00092185 82%, #010c2530),
-    url('__TIDE_WIDE__') 37% 0 / cover no-repeat;
+.sea-crest svg {
+  width: calc(var(--title) * 1.44);
+  height: auto;
+  margin: 0 auto clamp(18px, 3vh, 38px);
+  color: var(--star);
+  stroke-width: 1.15;
+  animation: drift-crest 3.2s ease-in-out infinite alternate;
 }
-.tide-art::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 44%;
-  background: conic-gradient(
-    from 184deg at 75% -12%,
-    transparent,
-    #67eaff2b 14deg,
-    transparent 19deg,
-    #b4f8ff36 29deg,
-    transparent 32deg,
-    #70dcff25 33deg,
-    transparent 48deg
-  );
-  mask-image: linear-gradient(black, transparent);
-  transform-origin: 75% 0;
-  animation: shafts 5.8s ease-in-out infinite alternate;
-}
-@keyframes shafts {
+@keyframes drift-crest {
   from {
-    opacity: 0.36;
-    transform: skew(-4deg);
+    transform: translateY(2px);
   }
   to {
-    opacity: 1;
-    transform: skew(6deg);
+    transform: translateY(-4px);
   }
-}
-#drift i {
-  position: absolute;
-  width: 2px;
-  height: 2px;
-  color: #b4efff;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 6px 1px currentColor;
-  animation: afloat linear infinite;
-}
-#drift i:nth-child(3n) {
-  color: #ffdda4;
-}
-#drift i:nth-child(4n) {
-  width: 1px;
-  height: 1px;
-}
-#drift i:nth-child(7n)::before {
-  content: '';
-  position: absolute;
-  inset: -5px -4px;
-  background: currentColor;
-  clip-path: polygon(50% 0, 57% 41%, 100% 50%, 57% 59%, 50% 100%, 43% 59%, 0 50%, 43% 41%);
-}
-@keyframes afloat {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  30% {
-    opacity: 0.72;
-  }
-  62% {
-    opacity: 0.26;
-  }
-  79% {
-    opacity: 0.83;
-  }
-  100% {
-    transform: translate(22px, -21vh);
-  }
-}
-.overture {
-  position: absolute;
-  top: var(--horizon);
-  left: 0;
-  width: 100%;
-  padding: 0 18px max(16px, env(safe-area-inset-bottom));
 }
 .sea-title {
   display: inline-block;
@@ -120,7 +52,7 @@
   background: linear-gradient(#fff 20%, #fff8ea 60%, #f4d398 100%);
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 0 18px #90e8ff59);
+  filter: drop-shadow(0 0 16px #90e8ff28);
 }
 .sea-imprint {
   display: flex;
@@ -265,82 +197,26 @@
 #retry button:focus-visible {
   background: #17417b;
 }
-@media (min-aspect-ratio: 16/9) {
-  .tide-art {
-    background-size:
-      cover,
-      100% clamp(100%, 56.28vw, 111%);
-    background-position:
-      center,
-      50% 16%;
-  }
-}
-@media (max-aspect-ratio: 7/6) {
-  .tide-art {
-    background-size:
-      cover,
-      151% 100%;
-  }
-}
-@media (max-aspect-ratio: 9/10) {
+@media (max-height: 540px) {
   #veil {
-    --title: clamp(36px, 12.5vw, 90px);
-    --horizon: 48%;
+    --title: clamp(28px, 10vh, 48px);
   }
-  .tide-art {
-    background:
-      linear-gradient(transparent 31%, #030c2826 46%, #00092178 82%, #010c251c),
-      url('__TIDE_TALL__') 50% 16% / 100% max(100%, 200vw) no-repeat;
-  }
-  .sea-imprint {
-    margin-top: 1.7vh;
+  .overture {
+    padding-block: 14px;
   }
   .descent {
     margin-top: 8vh;
   }
-  .listen-note {
-    bottom: max(8%, calc(20px + env(safe-area-inset-bottom)));
+  .sea-crest svg {
+    width: calc(var(--title) * 1.34);
+    margin-bottom: 14px;
   }
-}
-@media (min-aspect-ratio: 7/10) and (max-aspect-ratio: 9/10) {
-  #veil {
-    --horizon: 53%;
-    --title: 9vh;
-  }
-  .descent {
-    margin-top: 6vh;
-  }
-}
-@media (max-height: 540px) {
-  #veil {
-    --title: clamp(31px, 10vh, 48px);
-    --horizon: 50%;
-  }
-  .descent {
-    margin-top: 6vh;
-  }
-  .listen-note {
-    display: none;
-  }
-  #veil.recovery {
-    --horizon: 41%;
-  }
-  #veil.recovery .tide-art {
-    opacity: 0.4;
-  }
-  #veil.recovery .sea-imprint {
+  .listen-note,
+  #veil.recovery .sea-crest {
     display: none;
   }
   #veil.recovery #hint {
     margin: 5px auto 9px;
-  }
-}
-@media (max-height: 375px) {
-  #veil.recovery {
-    --horizon: 29%;
-  }
-  #veil.recovery .tide-art {
-    opacity: 0.24;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -349,7 +225,7 @@
     transition: none;
   }
   #waterline svg,
-  .tide-art::before {
+  .sea-crest svg {
     animation: none;
   }
 }

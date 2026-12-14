@@ -53,33 +53,14 @@ async function build() {
   ].join('\n')
   const license = ['THREE-LICENSE.txt', 'FFLATE-LICENSE.txt'].map(source).join('\n')
   function page(offline) {
-    const art = ['tide', 'tide-tall'].map((name) => {
-      const file = 'assets/' + name + '.webp'
-      const bytes = fs.readFileSync(path.join(root, file))
-      return offline ? 'data:image/webp;base64,' + bytes.toString('base64') : './' + file + '?v=' + tag(bytes)
-    })
-    const preload = offline
-      ? ''
-      : art
-          .map(
-            (url, i) =>
-              '<link rel="preload" as="image" type="image/webp" href="' +
-              url +
-              '" media="' +
-              (i ? '' : 'not all and ') +
-              '(max-aspect-ratio: 9/10)">',
-          )
-          .join('\n')
     const paths = ['cover.jpg', 'assets/kelp.jpg', 'assets/sunset.jpg']
     const photos = offline
-      ? paths.map((f) => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, f)).toString('base64'))
+      ? paths.map(
+          (f) => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, f)).toString('base64'),
+        )
       : paths
     const boot = bundle('boot.js', { __PHOTOS__: JSON.stringify(photos) })
-    const css = ['ui', 'arrival', 'overture']
-      .map((name) => source('src/' + name + '.css'))
-      .join('\n')
-      .replace('__TIDE_WIDE__', () => art[0])
-      .replace('__TIDE_TALL__', () => art[1])
+    const css = source('src/ui.css') + '\n' + source('src/arrival.css') + '\n' + source('src/overture.css')
     let data = ''
     if (offline) {
       data = '<script type="application/json" id="model">' + full + '</script>'
@@ -92,11 +73,12 @@ async function build() {
           '</script>'
     }
     return template
+      .replace('<!--CREST-->', () => mark)
       .replace('/*STYLE*/', () => css)
       .replace('/*BOOT*/', () => script(boot))
       .replace('<!--DATA-->', () => data)
       .replace('/*APP*/', () => script(app))
-      .replace('<!--SHARE-->', () => preload + '\n' + share)
+      .replace('<!--SHARE-->', () => share)
       .replace('<!--LICENSE-->', () => license)
   }
   const web = page(false)

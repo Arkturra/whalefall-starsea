@@ -117,19 +117,12 @@ test('original v1.2.1 model with edge antialiasing', () => {
   assert.doesNotMatch(web, /Bloomers|Starsea lining/i)
   assert.doesNotMatch(web, /assets\/lite\.json|quality=lite|流畅模式|id="splash"|id="rail"/)
 })
-test('loading artwork is responsive, versioned and available in the local build', async () => {
+test('solid ocean loading screen has a progressbar and needs no illustration download', () => {
   assert.match(web, /id="soundings" role="progressbar"/)
-  assert.ok(web.includes('正在潜入鲸落星海') && web.includes('id="hint" hidden'))
-  assert.doesNotMatch(web, /__TIDE_(TALL|WIDE)__/)
-  for (const name of ['tide', 'tide-tall']) {
-    const file = 'assets/' + name + '.webp'
-    const data = fs.readFileSync(path.join(__dirname, '..', file))
-    const { width, height } = await sharp(data).metadata()
-    assert.equal(width > height, name === 'tide')
-    const hash = createHash('sha256').update(data).digest('hex').slice(0, 12)
-    assert.equal(web.split(file + '?v=' + hash).length, 3)
-    assert.ok(read('tools/serve.cjs').includes(file))
-  }
+  assert.ok(web.includes('id="hint" hidden'))
+  assert.match(web, /class="sea-crest"[^>]*><svg/)
+  assert.doesNotMatch(web, /__TIDE_|assets\/tide|tide-art|<!--CREST-->/)
+  assert.doesNotMatch(read('src/overture.css'), /url\(/)
 })
 for (const f of files)
   test(f + ' contains a consistent rig and ten working textures', async () => {
