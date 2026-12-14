@@ -11,23 +11,19 @@ const web = read('index.html')
 const files = ['assets/asset.json']
 const model = (f) => JSON.parse(gunzipSync(Buffer.from(JSON.parse(read(f)).data, 'base64')))
 const [full] = files.map(model)
-test('lining stays closed and clear of both legs during wide kicks and turns', async () => {
+test('original skirt follows both legs through turns without lifting or inverting', async () => {
   const { T, V } = await import('../src/math.js')
-  const { clothSolver } = await import('../src/current.js')
-  const { createLining, rows, hemRow, sectors, clearance } = await import('../src/lining.js')
+  const { clothSolver, clearance } = await import('../src/current.js')
+  assert.ok(!web.includes('Starsea lining') && !web.includes('float cuff='))
   const rig = full.bones.map(({ pos, parent }) => {
     const b = new T.Bone()
     b.position.fromArray(pos)
     if (parent >= 0) b.position.sub(V(...full.bones[parent].pos))
     return b
   })
-  const solve = clothSolver(rig, full.bones),
-    lining = createLining(full.bones)
-  const { position: p } = lining.geometry.attributes,
-    stride = sectors + 1
-  const at = (i) => V().fromBufferAttribute(p, i)
-  const centerZ = full.bones[67].pos[2]
+  const solve = clothSolver(rig, full.bones)
   const heights = []
+  const normal = (p) => V(p.x, 0, p.z + 0.29).normalize()
   for (let i = 0; i < 108; i++) {
     const t = i / 18,
       beat = t * 3.8,
@@ -48,44 +44,26 @@ test('lining stays closed and clear of both legs during wide kicks and turns', a
       drag: 1.7 * t,
     }
     const { cloth, legs } = solve(t, 1 / 18, wake)
-    lining.update(t, wake, cloth, legs)
-    assert.ok(p.array.every(Number.isFinite))
-    for (let row = 0; row <= rows; row++) {
-      const start = row * stride
-      assert.ok(at(start).equals(at(start + sectors)), 'open seam')
-      if (row < 3) continue
-      for (let col = 0; col < sectors; col++) {
-        const a = at(start + col)
-        const r = Math.hypot(a.x, a.z - centerZ),
-          nx = a.x / r,
-          nz = (a.z - centerZ) / r
-        assert.ok(r >= 1.039, 'collapsed inner ring')
-        assert.ok(
-          a.x * nx + a.z * nz >= clearance(legs, a.y, nx, nz) - 0.001,
-          'inner ring inside leg envelope at frame ' + i + ', row ' + row + ', sector ' + col,
-        )
+    for (let panel = 0; panel < 16; panel++) {
+      const base = 445 + 14 * panel
+      assert.ok(cloth(panel, 0).equals(V(...full.bones[base].pos)), 'anchored waist')
+      for (let j = 1; j < 14; j++) {
+        const p = cloth(panel, j),
+          above = cloth(panel, j - 1),
+          rest = V(...full.bones[base + j].pos)
+        assert.ok(p.toArray().every(Number.isFinite))
+        assert.ok(above.y - p.y >= 0.199, 'inverted skirt')
+        assert.ok(p.y <= rest.y + 1, 'lifted hem')
+        if (p.y < 11.2) {
+          const n = normal(rest)
+          const gap = p.dot(n) - clearance(legs, p.y, n.x, n.z)
+          assert.ok(gap >= -0.005, 'contact at ' + [i, panel, j, gap])
+        }
       }
     }
-    for (let panel = 0; panel < 16; panel++)
-      for (let j = 1; j < 14; j++)
-        assert.ok(cloth(panel, j - 1).y - cloth(panel, j).y >= 0.199, 'inverted outer skirt')
-    heights.push(at(hemRow * stride).y)
+    heights.push(cloth(8, 13).y)
   }
   assert.ok(Math.max(...heights) - Math.min(...heights) > 0.22, 'hem should move')
-  // Weld the UV seam for topology checks. Only the waist and two
-  // fitted leg openings may be boundary edges.
-  const welded = (i) => (i < stride * (rows + 1) && i % stride === sectors ? i - sectors : i)
-  const counts = new Map(),
-    idx = lining.geometry.index.array
-  for (let i = 0; i < idx.length; i += 3)
-    for (let j = 0; j < 3; j++) {
-      const a = welded(idx[i + j]),
-        b = welded(idx[i + ((j + 1) % 3)])
-      const key = Math.min(a, b) * p.count + Math.max(a, b)
-      counts.set(key, (counts.get(key) || 0) + 1)
-    }
-  assert.ok([...counts.values()].every((n) => n === 1 || n === 2))
-  assert.equal([...counts.values()].filter((n) => n === 1).length, sectors + 2 * (sectors / 2 + 16))
 })
 test('a stationary touch keeps the current course, even near either edge', async () => {
   const { beginPress, advancePress, movePress, pressCourse } = await import('../src/steering.js')

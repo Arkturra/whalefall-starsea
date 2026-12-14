@@ -1,5 +1,4 @@
 import { fitRig, foot, makeTail } from './articulation.js'
-import { createLining, liningVS, liningFS } from './lining.js'
 import { createStroke } from './stroke.js'
 import { clothSolver, currentSolver } from './current.js'
 import {
@@ -39,7 +38,7 @@ const skin = `
 #include <common>
 #include <skinning_pars_vertex>
 attribute vec3 wink,happy,smile,talk;
-varying float ear;
+varying float ear,foldLight;
 uniform vec4 mood;
 uniform vec3 joints[30];
 uniform float kind;
@@ -67,14 +66,9 @@ vec3 followBend(vec3 r,vec3 a,vec3 b){
 }
 void main(){
  st=uv;rest=position;
+ foldLight=1.;
  ear=dot(skinWeight,step(vec4(403.5),skinIndex)*step(skinIndex,vec4(409.5)));
  vec3 transformed=position+wink*mood.x+happy*mood.y+smile*mood.z+talk*mood.w;
- // A contiguous set of fitted swim shorts shares the skin and stocking
- // topology. Both layers follow their original thigh and pelvis weights.
- if((kind==5.||kind==14.)&&abs(rest.x)<2.1&&rest.y>7.88&&rest.y<13.23){
-  float cuff=.026*curve(.20,.02,abs(rest.y-8.12));
-  transformed+=normal*(.018+cuff)*curve(7.88,8.1,rest.y)*curve(13.23,12.94,rest.y);
- }
  vec3 objectNormal=normal;
  #include <skinbase_vertex>
  #include <skinnormal_vertex>
@@ -161,6 +155,13 @@ void main(){
   }
   pt=mix(pt,q,amount);
  }
+ // Let the side seam clear the hip when the pelvis rolls into a turn.
+ if(kind==13. && rest.y>11.05 && rest.y<13.4){
+   float seam=curve(11.05,12.05,rest.y)*curve(13.4,12.87,rest.y)*curve(.42,1.29,abs(rest.x));
+   vec3 axis=joints[29],r=pt-.5*(joints[8]+joints[11]);
+   r-=axis*dot(axis,r);
+   pt+=.018*seam*r/max(.001,length(r));
+ }
  if((kind==13.||kind==4.)&&rest.y<11.5){
   vec3 hip=.5*(joints[8]+joints[11]),axis=joints[29];
   vec3 a=leg(8,pt,axis),b=leg(11,pt,axis);
@@ -168,28 +169,42 @@ void main(){
   vec3 r=pt-hip-axis*depth;
   vec3 radial=r/max(.001,length(r));
   float lim=max(dot(a-hip,radial),dot(b-hip,radial));
-  // Atlas islands on this PMX separate lining, lace and blue shell. Keep
+  // Atlas islands on this PMX separate reverse faces, lace and blue shell. Keep
   // their order when the moving shin presses multiple layers outward.
-  bool lining=uv.y>.52&&(uv.x>.62||uv.y>.9);
-  float shell=kind==4.?.065:(lining?0.:.037);
-  float contact=lim+mix(.165,.116,curve(.02,.67,depth))+shell;
+  bool under=uv.y>.52&&(uv.x>.62||uv.y>.9);
+  float shell=kind==4.?.065:(under?0.:.037);
+  float contact=lim+mix(.129,.088,curve(.19,.84,depth))+shell;
   float clearance=contact-length(r);
   float push=.5*(clearance+sqrt(clearance*clearance+.00036));
   float hem=kind==13.?curve(7.4,4.9,rest.y):0.;
-  pt+=radial*(push+hem*(lining?-.008:.007))*curve(11.5,9.55,rest.y);
+  pt+=radial*(push+hem*(under?-.008:.007))*curve(11.5,9.55,rest.y);
+  // The PMX already has a continuous reverse face under the embroidered
+  // panels. Gather its upper rows into a soft pleat along the thigh line.
+  // Keep the lower flounce, outside atlas islands and apron untouched.
+  if(kind==13. && uv.x>.625 && uv.y>.745){
+    float fold=curve(6.78,8.87,rest.y)*curve(11.47,10.12,rest.y);
+    float across=curve(-1.95,1.95,rest.x);
+    vec3 seam=mix(b,a,across);
+    vec3 offset=pt-seam;
+    pt-=fold*(offset-axis*dot(offset,axis));
+    float shadow=curve(4.62,8.72,rest.y);
+    float contactShade=curve(.194,.085,min(length(pt-a),length(pt-b)));
+    foldLight=(1.-.69*shadow)*(1.-.29*contactShade);
+  }
  }
  nor=normalize(mat3(modelMatrix)*objectNormal);
  gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);
 }`
 const tint = `
-uniform sampler2D albedo;uniform float kind;varying float ear;
+uniform sampler2D albedo;uniform float kind;varying float ear,foldLight;
 varying vec3 pt,nor,rest;
 varying vec2 st;
 void main(){
  vec3 al=texture2D(albedo,st).rgb;
  vec3 v=normalize(cameraPosition-pt),n=normalize(nor);
  if(kind==13.||kind==4.){
-  vec3 folded=normalize(cross(dFdx(pt),dFdy(pt)));
+  vec3 area=cross(dFdx(pt),dFdy(pt));
+  vec3 folded=area/max(1.e-10,length(area));
   if(dot(folded,n)<0.)folded=-folded;
   n=normalize(mix(n,folded,.51));
  }
@@ -235,23 +250,12 @@ void main(){
  }
  if(kind==17.)c+=bio*.17*al.b*al.b;
  c*=mix(.85,.95,max(eye,face));
- // Light falls off on the part of the tights sheltered by the hem.
- if((kind==5.||kind==14.)&&abs(rest.x)<2.1&&rest.y<8.15){
-   c*=mix(vec3(1.),vec3(.32,.41,.57),curve(4.65,7.63,rest.y));
- }
- // Shade the continuous fitted garment independently of the original
- // atlas islands. Its low-contrast woven trim remains opaque at night.
- if((kind==5.||kind==14.)&&abs(rest.x)<2.1&&rest.y>8.04&&rest.y<13.21){
-   float cuff=curve(8.29,8.12,rest.y);
-   float stitch=curve(.043,.012,abs(rest.y-8.16));
-   c=mix(vec3(.07,.123,.23),vec3(.11,.184,.29),cuff)*(.76+.25*k);
-   c+=vec3(.031,.063,.084)*stitch+vec3(.009,.015,.026)*rim;
- }
+ if(kind==13.)c*=mix(vec3(.0,.09,.22),vec3(1.),foldLight);
  gl_FragColor=vec4(fogSea(c,pt,distance(cameraPosition,pt)-6.),1.);
 }`
 export const doll = new T.Group()
 world.add(doll)
-let rig, meta, strokeArm, body, veil, dress, lining, flow, water, tailPose
+let rig, meta, strokeArm, body, veil, dress, flow, water, tailPose
 const mood = new T.Vector4(),
   dynamics = []
 const unpack = (cls, s) => {
@@ -330,11 +334,6 @@ export function load({ geo: a, textures }) {
   veil = makeVeil()
   strokeArm = createStroke(rig, meta, S)
   dress = clothSolver(rig, meta)
-  lining = createLining(meta)
-  const liningMesh = mesh(lining.geometry, shader(liningVS, liningFS, { side: T.DoubleSide }), rig[4])
-  liningMesh.name = 'Starsea lining'
-  liningMesh.position.fromArray(meta[4].pos).negate()
-  liningMesh.frustumCulled = false
   flow = currentSolver(doll, S)
   tailPose = makeTail(rig, meta)
 }
@@ -392,8 +391,7 @@ function drift(t, dt) {
     }
     set(i, o.x, o.y, o.z)
   }
-  const { cloth, legs } = dress(t, dt, water)
-  lining.update(t, water, cloth, legs)
+  const { cloth } = dress(t, dt, water)
   tailPose(t, dt, water, cloth)
 }
 function sample(track, cycle, j) {

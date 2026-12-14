@@ -1,5 +1,17 @@
-import { T, V, TAU, sin, cos, sat, mix, decay, min, max, exp } from './math.js'
-import { clearance } from './lining.js'
+import { T, V, TAU, sin, cos, sat, ease, mix, decay, min, max, exp } from './math.js'
+
+// Intersect the current leg, in pelvis coordinates, with a horizontal
+// fabric ring. Measure along the panel's actual outward direction.
+function legProjection({ h, k, a }, y, nx, nz) {
+  const from = y >= k.y ? h : k,
+    to = y >= k.y ? k : a
+  const t = sat((from.y - y) / max(0.08, from.y - to.y))
+  return nx * mix(from.x, to.x, t) + nz * mix(from.z, to.z, t)
+}
+export function clearance(legs, y, nx, nz) {
+  const reach = max(legProjection(legs[0], y, nx, nz), legProjection(legs[1], y, nx, nz))
+  return reach + mix(1.075, 0.735, ease((11.15 - y) / 5.4))
+}
 
 // Constraint lattice in pelvis space, in original PMX units. Particles coincide
 // with the artist's skirt bones so their vertex weights retain all lace and seams.
@@ -21,6 +33,10 @@ export function clothSolver(rig, meta) {
         rest,
         normal,
         above: j ? at(i, j - 1) : null,
+        // Only take in the back and adjacent side gores. Leave the waist,
+        // apron and front ruffles in the original cut.
+        back: ease((-normal.z + 0.05) / 0.93),
+        fit: 0,
         p: rest.clone(),
         v: V(),
         goal: V(),
@@ -78,6 +94,15 @@ export function clothSolver(rig, meta) {
       goal.y +=
         trailing *
         (0.34 * (1 - fast) - 0.93 * fast + 0.38 * cos(phase + 3 * a) + 0.27 * sin(phase * 2 - 5 * a))
+      if (m.back > 0) {
+        const pull = m.back * ease((r - 0.04) / 0.62)
+        const depth = clearance(legs, rest.y, normal.x, normal.z) - rest.dot(normal)
+        const slack = 0.39 + 0.14 * (1 - fast) + 0.32 * ease((r - 0.73) / 0.27)
+        const gather = pull * min(1.45, max(0, -depth - slack))
+        m.fit = mix(m.fit, gather, decay(10, h))
+        goal.addScaledVector(normal, -m.fit)
+        goal.y -= pull * (0.32 + 0.22 * fast)
+      }
       v.addScaledVector(force.subVectors(goal, p), h * (48 + 31 * fast)).multiplyScalar(dragRate)
       p.addScaledVector(v, h)
     }
@@ -96,7 +121,7 @@ export function clothSolver(rig, meta) {
         // Keep the weft rows ordered as water catches the scalloped hem.
         p.y = min(p.y, above.p.y - 0.24, rest.y + r * r * (0.89 - 0.32 * fast))
         if (p.y > 11.3) continue
-        const gap = clearance(legs, p.y, normal.x, normal.z) + 0.245 - p.dot(normal)
+        const gap = clearance(legs, p.y, normal.x, normal.z) + 0.13 - p.dot(normal)
         if (gap > 0) p.addScaledVector(normal, min(0.83 * gap, 0.41))
       }
     }
@@ -138,10 +163,19 @@ export function clothSolver(rig, meta) {
         m.drape.y +=
           r * r * (0.22 * sin(wave + 4 * a) + 0.17 * cos(wave * 1.23 - 3 * a) + 0.26 * (1 - 2 * wake.fast))
         const upper = sampleCloth(i, j - 1)
+        const gather = m.back * ease((r - 0.04) / 0.59)
+        m.drape.y -= 0.26 * gather
         m.drape.y = min(m.drape.y, upper.y - 0.2, m.rest.y + r * r * (0.94 - 0.34 * wake.fast))
+        // Slide the upper back along the moving thigh envelope. Preserve
+        // some loose fabric for ripples and release it at the lace.
         if (m.drape.y < 11.3) {
-          const push = clearance(legs, m.drape.y, normal.x, normal.z) + 0.205 - m.drape.dot(normal)
-          if (push > 0) m.drape.addScaledVector(normal, push)
+          const kick = clearance(legs, m.drape.y, normal.x, normal.z)
+          const allowance = 0.33 + 0.18 * (1 - wake.fast) + 0.28 * ease((r - 0.76) / 0.24)
+          const surface = max(kick + allowance, m.rest.dot(normal) - 1.49)
+          const excess = m.drape.dot(normal) - surface
+          const takeIn = 0.5 * (excess + Math.sqrt(excess * excess + 0.014))
+          const push = kick + 0.11 - m.drape.dot(normal)
+          m.drape.addScaledVector(normal, max(push, -gather * takeIn * 0.85))
         }
         rig[m.id].position.subVectors(m.drape, upper)
       }
