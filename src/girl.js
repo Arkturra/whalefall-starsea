@@ -1,5 +1,4 @@
 import { fitRig, foot, makeTail } from './articulation.js'
-import { attachBloomers } from './bloomers.js'
 import { createStroke } from './stroke.js'
 import { clothSolver, currentSolver } from './current.js'
 import {
@@ -305,7 +304,6 @@ export function load({ geo: a, textures }) {
   })
   body.bind(new T.Skeleton(rig))
   body.normalizeSkinWeights()
-  attachBloomers(body, shader)
   body.frustumCulled = false
   body.position.y = -11.55
   doll.add(body)

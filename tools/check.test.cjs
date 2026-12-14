@@ -11,68 +11,6 @@ const web = read('index.html')
 const files = ['assets/asset.json']
 const model = (f) => JSON.parse(gunzipSync(Buffer.from(JSON.parse(read(f)).data, 'base64')))
 const [full] = files.map(model)
-test('the fitted garment has a continuous waist and two independently skinned ruffles', async () => {
-  const { makeBloomers } = await import('../src/bloomers.js')
-  const mesh = makeBloomers()
-  const { position, normal, skinWeight, skinIndex, trim } = mesh.attributes
-  const faces = mesh.index.array
-  assert.equal(position.count, 5607)
-  assert.equal(faces.length, 10830 * 3)
-  assert.ok(normal.array.every(Number.isFinite))
-  assert.ok(web.includes(JSON.parse(read('src/bloomers.json')).data))
-  const boundary = new Map()
-  for (let i = 0; i < faces.length; i += 3) {
-    for (let k = 0; k < 3; k++) {
-      const a = faces[i + k],
-        b = faces[i + ((k + 1) % 3)]
-      assert.ok(a < position.count && a !== b)
-      const key = Math.min(a, b) * position.count + Math.max(a, b)
-      if (!boundary.has(key)) boundary.set(key, [a, b])
-      else {
-        assert.deepEqual(boundary.get(key), [b, a])
-        boundary.set(key, null)
-      }
-    }
-  }
-  const next = new Map()
-  for (const pair of boundary.values())
-    if (pair) {
-      assert.ok(!next.has(pair[0]))
-      next.set(...pair)
-    }
-  const rings = []
-  while (next.size) {
-    let start = next.keys().next().value,
-      i = start
-    const bone = position.getY(i) > 12 ? 4 : position.getX(i) > 0 ? 67 : 76
-    let length = 0
-    do {
-      const slot = bone === 4 ? 0 : bone === 67 ? 1 : 2
-      assert.equal(skinIndex.getComponent(i, slot), bone)
-      assert.equal(skinWeight.getComponent(i, slot), 1)
-      // The last stitch on each split flounce is anchored to the band.
-      if (bone !== 4 && !trim.getX(i)) assert.ok(trim.getY(i) > 0)
-      const j = next.get(i)
-      assert.ok(next.delete(i))
-      i = j
-      length++
-    } while (i !== start)
-    rings.push([bone, length])
-  }
-  assert.deepEqual(
-    rings.sort((a, b) => a[0] - b[0]),
-    [
-      [4, 62],
-      [67, 162],
-      [76, 162],
-    ],
-  )
-  for (let i = 0; i < position.count; i++) {
-    const weight = skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i)
-    assert.ok(Math.abs(weight - 1) < 1e-6)
-    if (trim.getX(i)) assert.equal(trim.getY(i), 0)
-  }
-})
 test('a stationary touch keeps the current course, even near either edge', async () => {
   const { beginPress, advancePress, movePress, pressCourse } = await import('../src/steering.js')
   const state = { heading: 1.83, height: 0.24 }
@@ -171,13 +109,27 @@ test('web entry is self-contained except for same-origin model, images and audio
   for (const [, js] of blocks) new vm.Script(js)
   for (const file of ['THREE-LICENSE.txt', 'FFLATE-LICENSE.txt']) assert.ok(web.includes(read(file)))
 })
-test('one full-detail asset, old loading screen, edge antialiasing', () => {
+test('original v1.2.1 model with edge antialiasing', () => {
   assert.equal(full.bones.length, 688)
   assert.equal(full.morph.length, 4)
   assert.equal(Buffer.from(full.ix, 'base64').length / 12, 198227)
-  assert.ok(web.includes('正在潜入鲸落星海') && web.includes('c=smoothEdge(v,c);'))
-  assert.ok(web.includes('<div class="loader">✦</div>') && web.includes('id="hint" hidden'))
+  assert.ok(web.includes('c=smoothEdge(v,c);'))
+  assert.doesNotMatch(web, /Bloomers|Starsea lining/i)
   assert.doesNotMatch(web, /assets\/lite\.json|quality=lite|流畅模式|id="splash"|id="rail"/)
+})
+test('loading artwork is responsive, versioned and available in the local build', async () => {
+  assert.match(web, /id="soundings" role="progressbar"/)
+  assert.ok(web.includes('正在潜入鲸落星海') && web.includes('id="hint" hidden'))
+  assert.doesNotMatch(web, /__TIDE_(TALL|WIDE)__/)
+  for (const name of ['tide', 'tide-tall']) {
+    const file = 'assets/' + name + '.webp'
+    const data = fs.readFileSync(path.join(__dirname, '..', file))
+    const { width, height } = await sharp(data).metadata()
+    assert.equal(width > height, name === 'tide')
+    const hash = createHash('sha256').update(data).digest('hex').slice(0, 12)
+    assert.equal(web.split(file + '?v=' + hash).length, 3)
+    assert.ok(read('tools/serve.cjs').includes(file))
+  }
 })
 for (const f of files)
   test(f + ' contains a consistent rig and ten working textures', async () => {

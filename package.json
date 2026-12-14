@@ -1,6 +1,6 @@
 {
   "name": "whalefall-starsea",
-  "version": "1.2.1+bloomers",
+  "version": "1.2.1",
   "type": "module",
   "private": true,
   "scripts": {

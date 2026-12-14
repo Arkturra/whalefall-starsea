@@ -27,7 +27,7 @@
 
 ## 如果无法进入
 
-- 正常载入时，深蓝背景上显示一颗呼吸的星和“正在潜入鲸落星海”。超过 12 秒会显示当前进度、重试和画廊入口。若遇到旧页面缓存，刷新页面或用新的浏览器窗口打开链接。
+- 加载页按横竖屏选择鲸鱼插画。星光进度条显示当前阶段，涵盖角色下载、贴图解码和场景绘制。首帧就绪后自动进入海底。超过 12 秒可以继续等待、重试或先看画廊。
 - 3D 需要 WebGL 2。若进入画廊并看到图形支持提示，在 Edge 的设置中搜索“图形加速”，确认启用后重启浏览器。设备仍无法建立图形上下文时，可以浏览三幅实景。
 - NET 表示下载失败，DATA 表示资源读取或解压失败，IMAGE 表示贴图解码超时或失败。GPU 表示图形连接中断，SHADER 表示光影编译失败。遇到问题时请记录浏览器版本、提示文字及错误码。
 - [查看本机帧率](https://arkturra.github.io/whalefall-starsea/?stats=1) 会显示画布分辨率、提交的三角面数、绘制调用次数和帧率。统计仅在本地显示。
@@ -49,22 +49,17 @@ npm start
 
 | 路径 | 内容 |
 | --- | --- |
-| [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js) | 启动检测、故障恢复、下载、解压、贴图解码 |
+| [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js)、[src/overture.css](src/overture.css) | 加载页、启动检测、故障恢复、下载、解压、贴图解码 |
 | [src/core.js](src/core.js)、[src/main.js](src/main.js) | 水体与星海着色器、辉光、镜头、手势和自适应分辨率 |
 | [src/girl.js](src/girl.js)、[src/stroke.js](src/stroke.js)、[src/articulation.js](src/articulation.js)、[src/current.js](src/current.js) | 游泳、腕掌联动、关节、骨骼蒙皮与水下布料解算 |
-| [src/bloomers.js](src/bloomers.js)、[src/bloomers.json](src/bloomers.json) | 灯笼裤网格、骨骼权重和荷叶边动画 |
 | [src/steering.js](src/steering.js) | 区分环视和长按，按滑动距离设定航向与高度 |
 | [src/whale.js](src/whale.js)、[src/life.js](src/life.js)、[src/wildlife.js](src/wildlife.js)、[src/biomes.js](src/biomes.js) | 巨鲸、鱼群与海域生成、视锥剔除 |
 | [src/audio.js](src/audio.js)、[src/song.js](src/song.js)、[tools/sound.cjs](tools/sound.cjs) | 构建时预生成三段鲸歌和可循环的深海白噪，播放时按设备采样率解码与交叉淡化 |
 | [src](src) 中的 HTML、CSS 和 ui.js | 导航、画廊与探索指南 |
-| [assets](assets) | 高清运行时模型、音轨和画廊图片。模型含 688 根骨骼、四组表情、蒙皮和十张 WebP 贴图 |
+| [assets](assets) | 高清运行时模型、音轨、画廊图片和横竖屏加载插画。模型含 688 根骨骼、四组表情、蒙皮和十张 WebP 贴图 |
 | [tools](tools) | PMX 读取、纹理转换、音频生成、打包、静态服务与测试 |
 
 ### 角色来源与使用
-
-本版以 v1.2.1（`8c2a351`）为基础。灯笼裤取自提供的 `2.zpac`，包含 16 块裁片。转换时合并重合的缝线顶点，适配原角色的腰围和左右腿围。腰头、裤腿与角色共用骨骼，原裙摆、泳姿、镜头和音轨沿用 v1.2.1。
-
-构建时灯笼裤会随代码一起打包，无需单独下载。如需从同一份服装工程重新转换，可执行 `node tools/bloomers.cjs "安全裤(灯笼裤).zip"`，然后重新构建。原始压缩包不随网页分发。
 
 工程自带构建所需的全部运行资源，重建网页无需原始 PMX。若持有相同的原模型和贴图，可在根目录运行 `node tools/pack.cjs "模型目录/大肥鱼_吊带袜.pmx"` 重新生成 `assets/asset.json`，再运行构建与测试。该转换器按此模型的骨骼编号、表情和材质顺序编写。若第八张贴图缺失，会尝试同目录的 `textures/DS_T_Upper_Stocking.png`。
 
