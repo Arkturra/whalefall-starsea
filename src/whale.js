@@ -1,5 +1,4 @@
 import {
-  lite,
   T,
   V,
   sin,
@@ -89,6 +88,10 @@ void main(){
  n.x+=.42*n.y*flex*cos(phase);
  float fin=curve(.98,2.56,abs(p.z))*curve(5.6,3.9,p.x);
  p.y+=fin*.35*sin(tm*.92+.5);
+ #ifdef USE_INSTANCING
+ p=(instanceMatrix*vec4(p,1.)).xyz;
+ n=mat3(instanceMatrix)*n;
+ #endif
  pt=(modelMatrix*vec4(p,1.)).xyz;
  nor=normalize(mat3(modelMatrix)*n);
  gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);
@@ -157,12 +160,7 @@ void main(){
 }`
 const coat = [0, 1].map((part) => shader(whaleVS, whaleFS, { side: T.DoubleSide }, { part: uni(part) }))
 mesh(
-  grid(
-    lite ? 76 : 160,
-    lite ? 106 : 222,
-    (u, v) => surface(7.11 * (0.52 * v + 0.48 * v * v), (u - 0.5) * TAU),
-    true,
-  ),
+  grid(160, 222, (u, v) => surface(7.11 * (0.52 * v + 0.48 * v * v), (u - 0.5) * TAU), true),
   coat[0],
   leviathan,
 )
@@ -170,8 +168,8 @@ for (let side of [-1, 1]) {
   // Long swept scalloped flippers
   mesh(
     grid(
-      lite ? 24 : 56,
-      lite ? 40 : 84,
+      56,
+      84,
       (u, v) => {
         let a = u * TAU,
           l = sin(v * PI) ** 0.7,
@@ -194,8 +192,8 @@ for (let side of [-1, 1]) {
   // Flukes curl in opposite perspective planes
   mesh(
     grid(
-      lite ? 32 : 64,
-      lite ? 38 : 74,
+      64,
+      74,
       (u, v) => {
         let a = u * TAU,
           w = (1 - v) ** 0.58 * (0.4 + 0.32 * sin(v * PI)),
@@ -231,7 +229,7 @@ mesh(
   coat[1],
   leviathan,
 )
-const beadGeo = new T.SphereGeometry(1, lite ? 14 : 24, lite ? 9 : 16)
+const beadGeo = new T.SphereGeometry(1, 24, 16)
 const solid = (col) =>
   shader(
     whaleVS,
@@ -241,6 +239,11 @@ const eyeDark = solid('.013,.03,.077'),
   eyeLight = solid('1.73,1.04,.30'),
   spark = solid('2.1,2.2,2.3'),
   bump = solid('.18,.38,.52')
+// One batch for all 52 small bumps on the whale's snout.
+const bumps = new T.InstancedMesh(beadGeo, bump, 52),
+  transform = new T.Matrix4()
+bumps.count = 0
+leviathan.add(bumps)
 function bead(p, sc, m) {
   let b = mesh(beadGeo, m, leviathan)
   b.position.set(...p)
@@ -259,7 +262,8 @@ for (let side of [-1, 1]) {
     let x = rand(0.1, 1.21),
       a = rand(0.19, 1.19),
       r = rand(0.006, 0.024)
-    if (!lite || j % 5 === 0) bead(surface(x, side * a, -r * 0.61), [r * 1.46, r, r], bump)
+    transform.makeScale(r * 1.46, r, r).setPosition(...surface(x, side * a, -r * 0.61))
+    bumps.setMatrixAt(bumps.count++, transform)
   }
 }
 export const nodes = []

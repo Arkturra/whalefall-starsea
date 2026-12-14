@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const esbuild = require('esbuild')
-const mobileAsset = require('./mobile.cjs')
+const renderAudio = require('./sound.cjs')
 const root = path.resolve(__dirname, '..')
 const source = (f) => fs.readFileSync(path.join(root, f), 'utf8')
 const tag = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12)
@@ -21,15 +21,17 @@ const bundle = (entry, define = {}) =>
 const script = (js) => js.replace(/<\/script/gi, '<\\/script')
 async function build() {
   const full = source('assets/asset.json')
-  const lite = JSON.stringify(await mobileAsset(JSON.parse(full)))
-  fs.writeFileSync(path.join(root, 'assets/lite.json'), lite)
+  const tracks = await renderAudio()
+  const urls = {}
+  for (const [name, bytes] of Object.entries(tracks)) {
+    const file = 'assets/' + name + '.wav'
+    fs.writeFileSync(path.join(root, file), bytes)
+    urls[name] = './' + file + '?v=' + tag(bytes)
+  }
   const app = bundle('main.js', {
-    __SYNTH__: JSON.stringify(bundle('synthesis.js')),
-    __SMALL_BYTES__: String(Buffer.byteLength(lite)),
+    __TRACKS__: JSON.stringify(urls),
     __LARGE_BYTES__: String(Buffer.byteLength(full)),
-  })
-    .replaceAll('__LITE__', tag(lite))
-    .replaceAll('__FULL__', tag(full))
+  }).replaceAll('__FULL__', tag(full))
   const base = process.env.SITE_URL || 'https://arkturra.github.io/whalefall-starsea/'
   const url = new URL('./', base.endsWith('/') ? base : base + '/').href
   const template = source('src/index.html')
@@ -57,18 +59,18 @@ async function build() {
           (f) => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, f)).toString('base64'),
         )
       : paths
-    const boot = bundle('boot.js', { __EMBEDDED__: String(offline), __PHOTOS__: JSON.stringify(photos) })
-    let css =
-      source('src/ui.css') + '\n' + source('src/arrival.css').replace('../cover.jpg', 'cover.jpg')
+    const boot = bundle('boot.js', { __PHOTOS__: JSON.stringify(photos) })
+    const css = source('src/ui.css') + '\n' + source('src/arrival.css')
     let data = ''
     if (offline) {
-      css = css.replace(/url\(["']?cover\.jpg["']?\)/, 'none')
-      data =
-        '<script type="application/json" id="model">' +
-        full +
-        '</script><script type="application/json" id="compact">' +
-        lite +
-        '</script>'
+      data = '<script type="application/json" id="model">' + full + '</script>'
+      for (const [name, bytes] of Object.entries(tracks))
+        data +=
+          '<script type="application/octet-stream" id="pcm-' +
+          name +
+          '">' +
+          bytes.toString('base64') +
+          '</script>'
     }
     return template
       .replace('/*STYLE*/', () => css)
@@ -80,13 +82,7 @@ async function build() {
   }
   const web = page(false)
   fs.writeFileSync(path.join(root, 'index.html'), web)
-  console.log(
-    'Web',
-    Buffer.byteLength(web),
-    'bytes. Assets',
-    Buffer.byteLength(lite),
-    Buffer.byteLength(full),
-  )
+  console.log('Web', Buffer.byteLength(web), 'bytes. Model', Buffer.byteLength(full), 'bytes.')
   if (process.argv.includes('--offline')) {
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true })
     fs.writeFileSync(path.join(root, 'dist/鲸落星海.html'), page(true))

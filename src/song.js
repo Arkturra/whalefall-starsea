@@ -1,4 +1,4 @@
-// Two original sources, generated locally at 24 kHz and resampled by Web Audio.
+// Two original sources, baked at 24 kHz and decoded at the native output rate.
 // Pitch tracks are in Hz. Interpolate their logs to avoid abrupt changes of interval.
 const { sin, cos, PI, exp, log, max, min, pow } = Math
 const TAU = 2 * PI

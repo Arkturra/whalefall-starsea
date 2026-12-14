@@ -1,5 +1,4 @@
 import {
-  lite,
   T,
   V,
   PI,
@@ -162,10 +161,6 @@ export function builder() {
     uv = [],
     idx = []
   const patch = (n, m, col, e, tag, fn) => {
-    if (lite) {
-      if (n > 3) n = max(3, round(n * 0.62))
-      if (m > 2) m = max(2, round(m * 0.64))
-    }
     let off = pos.length / 3,
       base = typeof col === 'string' ? rgb(col) : null
     for (let j = 0; j <= m; j++)
@@ -301,7 +296,7 @@ for (let i = 0; i < 3; i++) {
           ball(...q, 0.036, 0.053, 0.036, pale, 0.97, 5, 3)
           return
         }
-        if (!lite && left < 4 && rnd() < 0.72) {
+        if (left < 4 && rnd() < 0.72) {
           let bud = mid.clone().add(V(rnd(-0.1, 0.1), rnd(0.096, 0.26), rnd(-0.12, 0.12)))
           span(mid, bud, 0.026, 0.018, col, shine + 0.19, 0, 5)
           ball(...bud, 0.029, 0.037, 0.029, pale, 0.85, 4, 3)
@@ -316,8 +311,8 @@ for (let i = 0; i < 3; i++) {
             left - 1,
           )
       }
-      fork(V(0, -0.11, 0), 0.05, 0, 0.49, 0.118, lite ? 3 : 4)
-      for (let s of [-1, 1]) fork(V(0, 0.012, 0), s * 1.01, rnd(-1, 1), 0.48, 0.069, lite ? 2 : 3)
+      fork(V(0, -0.11, 0), 0.05, 0, 0.49, 0.118, 4)
+      for (let s of [-1, 1]) fork(V(0, 0.012, 0), s * 1.01, rnd(-1, 1), 0.48, 0.069, 3)
     },
     false,
     250,
@@ -384,7 +379,7 @@ prefab(
 prefab(
   'anemone',
   ({ patch, ball }, r) => {
-    for (let j = 0; j < 32; j += lite ? 2 : 1) {
+    for (let j = 0; j < 32; j += 1) {
       let a = 2.4 * j,
         k = Math.sqrt(j / 32),
         x = cos(a),
@@ -632,10 +627,10 @@ function rebuild() {
       if (obj.count >= obj.instanceMatrix.count) continue
       const d2 = (x - previous.x) ** 2 + (z - previous.z) ** 2
       if (d2 > (54 + radius) ** 2) continue
-      if (key === 'anemone' && d2 > (lite ? 150 : 460)) continue
-      if (key === 'blade' && d2 > (lite ? 300 : 1100)) continue
-      if (key.startsWith('fan') && d2 > (lite ? 470 : 1280)) continue
-      if (d2 > (lite ? 690 : 1620) && sz < 0.88 && sy < 1.14) continue
+      if (key === 'anemone' && d2 > 460) continue
+      if (key === 'blade' && d2 > 1100) continue
+      if (key.startsWith('fan') && d2 > 1280) continue
+      if (d2 > 1620 && sz < 0.88 && sy < 1.14) continue
       bound.center.copy(center).add(c)
       bound.radius = radius + 1.3
       if (!visible.intersectsSphere(bound)) continue
@@ -658,7 +653,7 @@ const rings = []
 for (let x = -7; x <= 7; x++)
   for (let z = -7; z <= 7; z++) {
     let r = x * x + z * z
-    if (r <= (lite ? 34 : 54)) rings.push([x, z, r])
+    if (r <= 54) rings.push([x, z, r])
   }
 rings.sort((a, b) => a[2] - b[2])
 export function generate() {
@@ -727,7 +722,7 @@ export function seafloor(t) {
     point(dx, y + size * 2.54, dz, size * 3.3, 3, 0.78, 0.55 + 0.22 * sin(x + t * 1.33))
   }
   if (S.stars > 0.001) {
-    for (let i = 0; i < 780; i += lite ? 2 : 1) {
+    for (let i = 0; i < 780; i += 1) {
       let a = 2.4 * i + t * 0.031,
         r = 2 + ((i * 3.761) % 14)
       let v = sin(a * 3.25 + t * 0.11) * 0.54 + 0.37 * cos(i * 17.26 + t * 0.6)

@@ -61,10 +61,6 @@
 <button id="close" aria-label="关闭" data-icon="close"></button>
 <div id="mark"></div>
 <h2>探索指南</h2>
-<div id="quality" aria-label="画质切换，重新进入海域">
-<span>画质</span><a data-quality="auto" href="?quality=auto">自动</a><a data-quality="lite" href="?quality=lite">流畅</a><a data-quality="high" href="?quality=high">高清</a>
-</div>
-<p id="qualityInfo"></p>
 <button id="monitor" aria-pressed="false">显示帧率</button>
 <div class="rows">
 <div>引来银鱼 <span>轻点水面</span></div>
@@ -90,15 +86,13 @@
   <div id="glimmers"></div>
   <div id="caption"><span>鲸落星海　 /　画廊</span><h2 id="place"></h2>
   <p id="galleryReason"></p>
-  <div class="routes"><button id="next">下一幅</button><a id="backTo3D" href="?quality=lite">重试 3D</a></div></div>
+  <div class="routes"><button id="next">下一幅</button><a id="backTo3D" href="?quality=high">重试 3D</a></div></div>
 </section>
 <div id="veil">
-  <div id="splash"></div>
-  <div class="loader">✦</div><div id="status" role="status">正在开启海域</div>
-  <div id="rail"><i></i></div>
-  <p id="hint">鲸落星海　 ·　 WHALEFALL</p>
+  <div class="loader">✦</div><div id="status" role="status">正在潜入鲸落星海</div>
+  <p id="hint" hidden></p>
   <div class="routes" id="retry" hidden>
-    <button id="again">重新载入</button><a href="?quality=lite" id="faster">流畅模式</a><button id="photos">看画廊</button>
+    <button id="again">重新载入</button><button id="photos">看画廊</button>
   </div>
   <noscript>请允许此网页运行 JavaScript 后重试。</noscript>
 </div>

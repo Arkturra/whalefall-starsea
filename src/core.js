@@ -18,7 +18,6 @@ export const world = new T.Scene(),
   canvas = document.querySelector('#ocean')
 const boot = window.dive,
   gl = boot.gl
-export const lite = boot.lite
 const renderer = new T.WebGLRenderer({
   canvas,
   context: gl,
@@ -32,8 +31,8 @@ renderer.debug.onShaderError = (_gl, program, vs, fs) => {
   console.error(gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs))
   boot.fail('显卡未能编译水下光影', 'SHADER')
 }
-const hdr = !lite && !!gl.getExtension('EXT_color_buffer_float')
-const passes = lite ? 2 : 5
+const hdr = !!gl.getExtension('EXT_color_buffer_float')
+const passes = 5
 let bypass = false
 export const metrics = renderer.info.render
 export const keys = {},
@@ -135,23 +134,14 @@ float noise2(vec2 p){
  vec2 f=fract(p);return texture2D(sea,(floor(p)+f*f*(3.-2.*f)+.5)/512.).x;
 }
 mat2 turn(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
-#ifdef LIGHT
-float fb(vec2 q){return .64*noise2(q)+.36*noise2(mat2(1.68,1.21,-1.21,1.68)*q);}
-#else
 float fb(vec2 q){mat2 m=mat2(1.68,1.21,-1.21,1.68);return noise2(q)*.5+noise2(m*q)*.27+noise2(m*m*q)*.15+noise2(m*m*m*q)*.08;}
-#endif
 float water(vec3 p){
  vec2 v=(p.xz+.52*p.y*vec2(.52,1.)+.17*p.xy)*3.6;
  vec2 u=v+vec2(.42*tm,-.19*tm);
- #ifdef LIGHT
- float z=noise2(u+noise2(.63*v-.23*tm)*1.6)-.5;
- return .72*exp(-abs(z)*13.);
- #else
  vec2 a=vec2(noise2(u*.75),noise2(v*.8-.19*tm))*1.9;
  v+=a;
  float z=noise2(v+tm*.27)+.57*noise2(v*2.-tm*.23)-.82;
  return .66*exp(-abs(z)*15.)+.34*exp(-abs(noise2(v*1.2-.21*tm)-.5)*20.);
- #endif
 }
 vec3 fogSea(vec3 col,vec3 pt,float d){
  vec3 f=mix(abyss,mist,curve(-5.,3.,pt.y)*.89+.04);
@@ -161,7 +151,7 @@ float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);ret
 `
 export function shader(vs, fs, opt = {}, uniforms = {}) {
   return new T.ShaderMaterial({
-    defines: { ...(lite ? { LIGHT: 1 } : {}), ...(!hdr ? { SDR: 1 } : {}) },
+    defines: hdr ? {} : { SDR: 1 },
     forceSinglePass: true,
     uniforms: { ...U, ...uniforms },
     vertexShader: base + vs,
@@ -349,19 +339,41 @@ void main(){
 const finish = shader(
   fullVS,
   `varying vec2 v;uniform sampler2D orig,b0,b1,b2,b3,b4;
+// Directional antialiasing in scene space. Use bounded luminance for the
+// edge test, keeping the original HDR values for highlights and bloom.
+float luma(vec3 c){return dot(clamp(c,0.,1.),vec3(.299,.587,.114));}
+vec3 smoothEdge(vec2 uv,vec3 center){
+ vec2 px=1./res;
+ float nw=luma(texture2D(orig,uv+px*vec2(-1., 1.)).rgb);
+ float ne=luma(texture2D(orig,uv+px*vec2( 1., 1.)).rgb);
+ float sw=luma(texture2D(orig,uv+px*vec2(-1.,-1.)).rgb);
+ float se=luma(texture2D(orig,uv+px*vec2( 1.,-1.)).rgb);
+ float mid=luma(center);
+ float lo=min(mid,min(min(nw,ne),min(sw,se)));
+ float hi=max(mid,max(max(nw,ne),max(sw,se)));
+ float contrast=hi-lo;
+ if(contrast<max(.034,hi*.12))return center;
+ vec2 tangent=vec2((nw+ne)-(sw+se),(nw+sw)-(ne+se));
+ float damp=max(.012,(nw+ne+sw+se)*.027);
+ tangent=clamp(tangent/(min(abs(tangent.x),abs(tangent.y))+damp),-5.,5.)*px;
+ vec3 inner=.5*(texture2D(orig,uv-tangent/6.).rgb+texture2D(orig,uv+tangent/6.).rgb);
+ vec3 outer=.5*inner+.25*(texture2D(orig,uv-.5*tangent).rgb+texture2D(orig,uv+.5*tangent).rgb);
+ float y=luma(outer);
+ vec3 value=(y<lo||y>hi)?inner:outer;
+ // Preserve isolated stars and the fine lines of the iris and fabric.
+ float strength=.76*smoothstep(.034,.14,contrast);
+ return mix(center,value,strength);
+}
 void main(){
  vec2 p=v-.5;
  vec3 c=texture2D(orig,v).rgb;
  if(any(isnan(c))||any(isinf(c)))c=texture2D(orig,v+vec2(2.,0.)/res).rgb;
- #ifdef LIGHT
- vec3 bloom=texture2D(b0,v).rgb*.38+texture2D(b1,v).rgb*.72;
- #else
+ c=smoothEdge(v,c);
  vec3 bloom=texture2D(b0,v).rgb*.16+texture2D(b1,v).rgb*.21+texture2D(b2,v).rgb*.26+texture2D(b3,v).rgb*.33+texture2D(b4,v).rgb*.49;
- #endif
  c+=bloom*(1.-min(c*.57,vec3(.8)));
  c=mix(c,1.-.20*exp(-max(c-.8,0.)*5.),step(.8,c));
  c*=1.-.7*dot(p,p)-.12*curve(.27,.51,abs(p.y));
- c+=.022*(hash(gl_FragCoord.xy)-.5);
+ c+=.011*(hash(gl_FragCoord.xy)-.5);
  gl_FragColor=vec4(c,1.);
 }`,
   { depthTest: false },
@@ -372,10 +384,10 @@ export function resize(q = quality) {
   quality = q
   let w = max(1, innerWidth),
     h = max(1, innerHeight)
-  const cap = lite ? 540000 : 2380000
-  let dpr =
-    min((devicePixelRatio || 1) * (lite ? 1 : 1.18), lite ? 1.25 : 1.7, Math.sqrt(cap / (w * h))) *
-    quality
+  const cap = 2880000
+  const native = devicePixelRatio || 1
+  const base = min(max(1.22, native), 2.25, Math.sqrt(cap / (w * h)))
+  const dpr = min(base, max(min(1, native), base * quality))
   cam.aspect = state.aspect = w / h
   cam.updateProjectionMatrix()
   w = max(1, Math.round(w * dpr))
@@ -384,10 +396,6 @@ export function resize(q = quality) {
   renderer.setSize(w, h, false)
   main.setSize(w, h)
   U.res.value.set(w, h)
-  if (lite) {
-    w = w >> 1
-    h = h >> 1
-  }
   levels.forEach((l) => {
     w = max(1, w >> 1)
     h = max(1, h >> 1)

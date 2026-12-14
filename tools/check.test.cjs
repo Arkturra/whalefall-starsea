@@ -8,10 +8,10 @@ const path = require('node:path')
 const sharp = require('sharp')
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
 const web = read('index.html')
-const files = ['assets/asset.json', 'assets/lite.json']
+const files = ['assets/asset.json']
 const model = (f) => JSON.parse(gunzipSync(Buffer.from(JSON.parse(read(f)).data, 'base64')))
-const [full, lite] = files.map(model)
-test('web entry is self-contained except for same-origin model and images', () => {
+const [full] = files.map(model)
+test('web entry is self-contained except for same-origin model, images and audio', () => {
   assert.ok(Buffer.byteLength(web) < 1100000)
   assert.doesNotMatch(
     web,
@@ -26,23 +26,17 @@ test('web entry is self-contained except for same-origin model and images', () =
   for (const [, js] of blocks) new vm.Script(js)
   for (const file of ['THREE-LICENSE.txt', 'FFLATE-LICENSE.txt']) assert.ok(web.includes(read(file)))
 })
-test('the mobile asset preserves the skeleton, materials and facial morphs', () => {
+test('one full-detail asset, old loading screen, edge antialiasing', () => {
   assert.equal(full.bones.length, 688)
-  assert.deepEqual(lite.bones, full.bones)
-  assert.deepEqual(
-    lite.mats.map((m) => m.name),
-    full.mats.map((m) => m.name),
-  )
-  assert.deepEqual(
-    lite.morph.map((m) => m.length),
-    full.morph.map((m) => m.length),
-  )
-  assert.ok(lite.ix.length < full.ix.length * 0.55)
-  assert.ok(Buffer.byteLength(read(files[1])) < 2600000)
+  assert.equal(full.morph.length, 4)
+  assert.equal(Buffer.from(full.ix, 'base64').length / 12, 198227)
+  assert.ok(web.includes('正在潜入鲸落星海') && web.includes('c=smoothEdge(v,c);'))
+  assert.ok(web.includes('<div class="loader">✦</div>') && web.includes('id="hint" hidden'))
+  assert.doesNotMatch(web, /assets\/lite\.json|quality=lite|流畅模式|id="splash"|id="rail"/)
 })
-for (const [k, f] of files.entries())
+for (const f of files)
   test(f + ' contains a consistent rig and ten working textures', async () => {
-    const g = k ? lite : full
+    const g = full
     const n = Buffer.from(g.pos, 'base64').length / 6
     for (const [key, stride] of [
       ['norm', 3],
@@ -63,6 +57,31 @@ for (const [k, f] of files.entries())
     for (const s of images) {
       const meta = await sharp(Buffer.from(s.split(',')[1], 'base64')).metadata()
       assert.equal(meta.format, 'webp')
-      if (k) assert.ok(meta.width <= 1024)
+      assert.ok(meta.width >= 1024)
     }
   })
+
+test('baked tracks are stereo PCM with headroom and matching loop pads', () => {
+  for (const name of ['ocean', 'call0', 'call1', 'call2']) {
+    const file = 'assets/' + name + '.wav'
+    const wav = fs.readFileSync(path.join(__dirname, '..', file))
+    const rev = createHash('sha256').update(wav).digest('hex').slice(0, 12)
+    assert.ok(web.includes(file + '?v=' + rev))
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF')
+    assert.equal(wav.readUInt32LE(40), wav.length - 44)
+    assert.equal(wav.readUInt16LE(22), 2)
+    assert.equal(wav.readUInt32LE(24), 24000)
+    const data = wav.subarray(44)
+    const samples = new Int16Array(data.buffer, data.byteOffset, data.length / 2)
+    let peak = 0
+    for (const v of samples) peak = Math.max(peak, Math.abs(v))
+    assert.ok(peak > 3000 && peak < 24000)
+    if (name === 'ocean') {
+      const pad = 24000,
+        loop = 15 * 24000 * 4
+      assert.ok(data.subarray(0, pad * 2).equals(data.subarray(loop, loop + pad * 2)))
+    } else {
+      for (const v of [samples[0], samples[1], samples.at(-2), samples.at(-1)]) assert.equal(v, 0)
+    }
+  }
+})

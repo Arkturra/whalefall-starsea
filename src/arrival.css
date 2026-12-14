@@ -1,50 +1,13 @@
-body.lite .glass,
-body.lite .round {
-  backdrop-filter: none;
-  background-color: #03153173;
-}
 #veil {
   z-index: 30;
-  isolation: isolate;
-  padding: 18px;
   text-align: center;
-  gap: 16px;
+  padding: 18px;
 }
-#splash {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(#03173988, #001129dc),
-    url(../cover.jpg) center/cover;
-  opacity: 0.68;
-}
-#status {
-  line-height: 1.8;
-  max-width: 26em;
-  font-size: 17px;
-  letter-spacing: 0.16em;
-}
-#hint,
-#qualityInfo {
+#hint {
   color: #b4d9e8;
   letter-spacing: 0.08em;
 }
-#rail {
-  height: 2px;
-  width: min(232px, 66vw);
-  background: #b3e9ff38;
-  overflow: hidden;
-}
-#rail i {
-  transition: width 0.4s;
-  display: block;
-  width: 0;
-  height: 100%;
-  background: linear-gradient(90deg, #7ed5ed, #ffe9ae);
-}
-.routes,
-#quality {
+.routes {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -52,8 +15,7 @@ body.lite .round {
   flex-wrap: wrap;
 }
 .routes a,
-.routes button,
-#quality a {
+.routes button {
   font: 13px sans-serif;
   color: #e7f4ff;
   letter-spacing: 0.05em;
@@ -63,25 +25,12 @@ body.lite .round {
   padding: 10px 16px;
   text-decoration: none;
 }
-#quality {
-  margin: 8px auto;
-  gap: 5px;
-}
-#quality a {
-  padding: 8px 12px;
-}
-#quality span {
-  margin-right: 6px;
-}
-#quality a[aria-current],
 .routes a {
   color: var(--gold);
   border-color: #ffdd918a;
   background-color: #4d4e5454;
 }
-#qualityInfo {
-  margin: 0;
-}
+
 #monitor {
   margin: 4px auto 10px;
   color: #a5e3f7;
@@ -91,7 +40,6 @@ body.lite .round {
 #monitor[aria-pressed='true'] {
   color: var(--gold);
 }
-#rail i,
 #glimmers i {
   margin: 0;
 }
@@ -227,17 +175,12 @@ body.lite .round {
   #caption h2 {
     font-size: 20px;
   }
-  #veil {
-    gap: 9px;
-  }
+
   #guide {
     padding: 18px 30px;
   }
 }
 @media (max-width: 380px) {
-  #quality a {
-    padding: 8px;
-  }
   #angle {
     gap: 4px;
   }

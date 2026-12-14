@@ -5,21 +5,20 @@ const atStage = (text, n) =>
     boot.stage(text, n)
     requestAnimationFrame(() => setTimeout(resolve, 0))
   })
-function fetchAsset(lite) {
-  const embedded = document.getElementById(lite ? 'compact' : 'model')
+function fetchAsset() {
+  const embedded = document.getElementById('model')
   if (embedded) {
     const contents = JSON.parse(embedded.textContent)
-    document.getElementById('compact')?.remove()
     document.getElementById('model')?.remove()
     return Promise.resolve(contents)
   }
   if (location.protocol === 'file:') throw Error('FILE')
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest()
-    x.open('GET', lite ? './assets/lite.json?v=__LITE__' : './assets/asset.json?v=__FULL__')
+    x.open('GET', './assets/asset.json?v=__FULL__')
     x.timeout = 45000
     x.onprogress = (e) => {
-      const length = e.lengthComputable ? e.total : lite ? __SMALL_BYTES__ : __LARGE_BYTES__
+      const length = e.lengthComputable ? e.total : __LARGE_BYTES__
       const pct = Math.min(1, e.loaded / length)
       boot.stage('正在载入鲸鱼女孩', 20 + Math.round(pct * 34))
     }
@@ -69,15 +68,7 @@ function image(src) {
 }
 export async function prepare() {
   await atStage('正在载入鲸鱼女孩', 20)
-  let asset
-  try {
-    asset = await fetchAsset(boot.lite)
-  } catch (err) {
-    if (!boot.lite && !boot.embedded && err.message !== 'FILE') {
-      boot.stage('正在尝试精简资源', 25)
-      asset = await fetchAsset(true)
-    } else throw err
-  }
+  const asset = await fetchAsset()
   if (boot.stopped) return
   await atStage('正在展开骨骼', 57)
   let geo
@@ -98,7 +89,7 @@ export async function prepare() {
       boot.stage('正在绘制衣裙与发丝', 64 + Math.round((++done * 15) / textures.length))
     }
   }
-  await Promise.all(Array.from({ length: boot.lite ? 2 : 3 }, decode))
+  await Promise.all(Array.from({ length: 2 }, decode))
   await atStage('正在连接关节', 80)
   return { geo, textures }
 }

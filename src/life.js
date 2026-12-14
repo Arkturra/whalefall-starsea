@@ -1,5 +1,4 @@
 import {
-  lite,
   T,
   V,
   TAU,
@@ -57,8 +56,8 @@ function jelly(x, y, z, r, hue, angle) {
  `
   let bell = mesh(
     grid(
-      lite ? 36 : 80,
-      lite ? 12 : 27,
+      80,
+      27,
       (u, v) => {
         let a = u * TAU,
           k = v * 1.83,
@@ -93,8 +92,8 @@ function jelly(x, y, z, r, hue, angle) {
     uv = [],
     ix = [],
     props = []
-  const steps = lite ? 15 : 34
-  for (let j = 0; j < 22; j += lite ? 2 : 1) {
+  const steps = 34
+  for (let j = 0; j < 22; j += 1) {
     let a = (j / 22) * TAU,
       w = j % 6 === 0 ? 0.08 : rand(0.006, 0.015),
       radius = w > 0.02 ? rand(0.08, 0.38) : rand(0.65, 0.96),
@@ -147,7 +146,7 @@ jelly(-3.78, 0.66, -2.6, 0.08, 0.12, -0.12)
 jelly(2.67, -1.05, 0.73, 0.175, 0.58, 0.34)
 jelly(2.45, -0.72, -0.42, 0.09, 0.35, 0.14)
 jelly(3.46, -0.99, -1.7, 0.088, 0.43, 0.27)
-for (let i = 0; i < (lite ? 7 : 15); i++)
+for (let i = 0; i < 15; i++)
   jelly(rand(-8, 8), rand(-3.2, 2.7), rand(-13, -4), rand(0.05, 0.22), rand(), rand(-0.4, 0.4))
 // One batched layer for stardust, constellation flares and the interference colors of bubbles.
 const cloud = new T.BufferGeometry(),
@@ -211,7 +210,7 @@ export function point(x, y, z, r, type, hue, brightness) {
   kinds[k + 3] = brightness
   count++
 }
-let dust = Array.from({ length: lite ? 840 : 2250 }, (_, i) => {
+let dust = Array.from({ length: 2250 }, (_, i) => {
   let close = i < 94
   return {
     x: rand(-7.5, 7.5),
@@ -366,7 +365,7 @@ function plankton(t, dt) {
   }
   // Let a train of sparks follow the previous positions of the flukes.
   if (S.tail.distanceTo(S.hero) < 26)
-    for (let i = 0; i < 184; i += lite ? 2 : 1) {
+    for (let i = 0; i < 184; i += 1) {
       let lag = ((i / 184) * 2.4 + t) % 2.4,
         a = i * 41.47,
         w = 0.16 + lag * 0.247
@@ -416,8 +415,8 @@ function plankton(t, dt) {
 // A school sees neighbours in a local radius, then steers to a migration target.
 function makeFish() {
   let geo = grid(
-    lite ? 6 : 10,
-    lite ? 10 : 18,
+    10,
+    18,
     (u, v) => {
       let a = TAU * u,
         k = pow(max(0, sin(PI * v)), 0.67) * (0.94 - 0.84 * v) + 0.04
@@ -458,7 +457,7 @@ function makeFish() {
     V(-0.7, 0.57, -7.15),
     V(2.54, -1.77, -2.64),
   ]
-  const counts = lite ? [18, 18, 21, 24, 19] : [36, 27, 41, 52, 33]
+  const counts = [36, 27, 41, 52, 33]
   const starts = counts.map((_, i) => counts.slice(0, i).reduce((a, b) => a + b, 0))
   const fish = homes.flatMap((h, i) =>
     Array.from({ length: counts[i] }, () => ({

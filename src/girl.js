@@ -245,7 +245,7 @@ export function load({ geo: a, textures }) {
   const tex = textures.map((im) => {
     let tx = new T.Texture(im)
     tx.flipY = false
-    tx.anisotropy = window.dive.lite ? 1 : 4
+    tx.anisotropy = 4
     tx.needsUpdate = true
     return tx
   })
@@ -683,8 +683,8 @@ function makeVeil() {
  col+=glint*edge*.5;
  gl_FragColor=vec4(col,(.12+.17*fold+.59*edge+.12*water(pt))*fade);
  }`
-  let nx = window.dive.lite ? 9 : 14,
-    ny = window.dive.lite ? 22 : 32
+  let nx = 14,
+    ny = 32
   for (let sign of [1, -1]) {
     let g = grid(nx, ny, () => [0, 0, 0]),
       o = mesh(g, shader(vs, fs, { side: T.DoubleSide, transparent: true, depthWrite: false }))

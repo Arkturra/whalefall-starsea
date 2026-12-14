@@ -1,6 +1,5 @@
 import { prepare, atStage } from './loader.js'
 import {
-  lite,
   metrics,
   T,
   V,
@@ -649,7 +648,7 @@ async function main() {
   function report(rate) {
     if (!boot.debug) return
     panel.textContent =
-      (lite ? '流畅' : '高清') +
+      '高清' +
       ' · ' +
       canvas.width +
       '×' +
@@ -700,8 +699,8 @@ async function main() {
         setTimeout(() => {
           if (!dragging && !gesture && !boot.stopped)
             toast(
-              lite
-                ? '长按引导游动　·　双指缩放　·　问号切换画质'
+              matchMedia('(pointer:coarse)').matches
+                ? '长按引导游动　·　双指缩放　·　轻触巨鲸聆听鲸歌'
                 : 'V 背后追踪　·　A / D 转向　·　S 停游　·　N 换海域',
             )
         }, 1050)
@@ -713,13 +712,13 @@ async function main() {
         elapsed += actual
         if (elapsed >= 1.15 && frames >= 6) {
           const fps = frames / elapsed,
-            minQ = lite ? 0.62 : 0.56
+            minQ = 0.86
           report(fps.toFixed(1) + ' fps')
           let next = quality
-          good = fps > 47 ? good + 1 : 0
-          if (fps < 27) next = max(minQ, quality - (fps < 18 ? 0.2 : 0.1))
+          good = fps > 39 ? good + 1 : 0
+          if (fps < 24) next = max(minQ, quality - 0.07)
           else if (good >= 3) {
-            next = min(1, quality + 0.08)
+            next = min(1, quality + 0.07)
             good = 0
           }
           if (next !== quality) {
@@ -747,6 +746,6 @@ function problem(error) {
     GPU: '图形连接中断，请关闭其他 3D 页面后重试',
   }
   const code = error?.message
-  window.dive.fail(messages[code] || '未能绘制海域，请尝试流畅模式', messages[code] ? code : 'DRAW')
+  window.dive.fail(messages[code] || '未能绘制海域，请重新载入', messages[code] ? code : 'DRAW')
 }
 main().catch(problem)

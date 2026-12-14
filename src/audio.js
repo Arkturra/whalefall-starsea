@@ -1,5 +1,11 @@
 import { state as S } from './core.js'
-import { call, deepNoise } from './song.js'
+// A single playback graph at the output device's own rate. Decode ahead of
+// time so the first touch, a repeated call and a loop never run synthesis.
+const files = __TRACKS__,
+  levels = { whales: 0.55, waves: 0.32 }
+const cache = new Map(),
+  loading = new Map(),
+  gains = {}
 export let audible = true
 let ctx,
   mix,
@@ -7,85 +13,168 @@ let ctx,
   meter,
   samples,
   playing,
-  playAt = 1.6,
-  voiceId = 0
-const levels = { whales: 0.55, waves: 0.32 }
-const gains = {},
-  cache = []
+  ocean,
+  pending = false,
+  nextVoice = 0,
+  playAt = Infinity,
+  oldDepth = -1,
+  stopped = false,
+  lastAnalysis = -1,
+  level = 0
+
 export function locked() {
   return audible && ctx?.state !== 'running'
 }
 export function unlock() {
-  if (ctx && locked()) ctx.resume().catch(() => {})
+  if (ctx && locked() && !document.hidden && !stopped) {
+    ctx.resume().catch(() => {})
+  }
 }
 export function amplitude() {
-  if (!audible || !meter || !meter.getFloatTimeDomainData) return 0
+  if (!audible || !meter || !meter.getFloatTimeDomainData || ctx.state !== 'running') return 0
+  if (ctx.currentTime - lastAnalysis < 1 / 30) return level
+  lastAnalysis = ctx.currentTime
   meter.getFloatTimeDomainData(samples)
-  let s = 0
-  for (let v of samples) s += v * v
-  return Math.min(1, Math.sqrt(s / samples.length) * 9)
+  let sum = 0
+  for (const s of samples) sum += s * s
+  level = Math.min(1, Math.sqrt(sum / samples.length) * 11)
+  return level
 }
-function buffer(channels) {
-  const b = ctx.createBuffer(2, channels[0].length, 24000)
-  channels.forEach((a, i) => b.copyToChannel(a, i))
-  return b
+function target(param, value, tau) {
+  const t = ctx.currentTime
+  // setTargetAtTime uses the current interpolated gain at its start time.
+  param.cancelScheduledValues(t)
+  param.setTargetAtTime(value, t, tau)
 }
-export function configure(k, v) {
-  levels[k] = v / 100
-  if (ctx) gains[k].gain.setTargetAtTime(levels[k], ctx.currentTime, 0.07)
+function fade() {
+  if (!ctx) return
+  const on = audible && !document.hidden && !stopped
+  target(mix.gain, on ? 0.72 : 0, on ? 0.16 : 0.034)
+}
+export function configure(key, value) {
+  levels[key] = Math.min(1, Math.max(0, value / 100))
+  if (ctx) target(gains[key].gain, levels[key], 0.055)
+}
+async function pcm(name) {
+  const tag = document.getElementById('pcm-' + name)
+  if (tag) {
+    const raw = atob(tag.textContent)
+    const bytes = new Uint8Array(raw.length)
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+    return bytes.buffer
+  }
+  const controller = new AbortController()
+  const time = setTimeout(() => controller.abort(), 30000)
+  try {
+    const response = await fetch(files[name], { signal: controller.signal })
+    if (!response.ok) throw Error('Audio ' + response.status)
+    return await response.arrayBuffer()
+  } finally {
+    clearTimeout(time)
+  }
+}
+function loadTrack(name) {
+  if (cache.has(name)) return Promise.resolve(cache.get(name))
+  if (loading.has(name)) return loading.get(name)
+  const job = pcm(name)
+    .then((raw) => ctx.decodeAudioData(raw))
+    .then((buf) => {
+      cache.set(name, buf)
+      document.getElementById('pcm-' + name)?.remove()
+      return buf
+    })
+    .finally(() => loading.delete(name))
+  loading.set(name, job)
+  return job
+}
+function beginOcean(buffer) {
+  if (ocean || stopped) return
+  const source = ctx.createBufferSource(),
+    attack = ctx.createGain()
+  source.buffer = buffer
+  source.loop = true
+  source.loopStart = 0.25
+  source.loopEnd = 15.25
+  const at = ctx.currentTime + 0.08
+  attack.gain.value = 0
+  attack.gain.setTargetAtTime(1, at, 0.34)
+  source.connect(attack).connect(pressure)
+  source.start(at, source.loopStart)
+  ocean = source
+}
+function prepare(name, retries = 1) {
+  if (stopped) return
+  loadTrack(name)
+    .then((buf) => {
+      if (stopped) return
+      if (name === 'ocean') beginOcean(buf)
+      else {
+        if (playAt === Infinity) playAt = ctx.currentTime + 1.55
+        if (pending && audible && ctx.state === 'running') voice(true)
+      }
+    })
+    .catch((error) => {
+      if (stopped) return
+      if (retries) setTimeout(() => prepare(name, retries - 1), 1400)
+      else console.warn('音轨未能载入', name, error)
+    })
 }
 function start() {
-  ctx = new (window.AudioContext || window.webkitAudioContext)()
-  ctx.onstatechange = () => document.dispatchEvent(new Event('soundstate'))
+  const Audio = window.AudioContext || window.webkitAudioContext
+  try {
+    ctx = new Audio({ latencyHint: 'playback' })
+  } catch {
+    ctx = new Audio()
+  }
   mix = ctx.createGain()
   mix.gain.value = 0
-  for (let k in levels) {
-    const g = (gains[k] = ctx.createGain())
-    g.gain.value = levels[k]
-    g.connect(mix)
+  for (const key in levels) {
+    const channel = (gains[key] = ctx.createGain())
+    channel.gain.value = levels[key]
+    channel.connect(mix)
   }
-  let limit = ctx.createDynamicsCompressor()
-  limit.threshold.value = -12
-  limit.knee.value = 6
-  limit.ratio.value = 4
+  // Retain ample peak headroom even when both sliders are at 100%.
   meter = ctx.createAnalyser()
-  meter.fftSize = 1024
+  meter.fftSize = 512
   samples = new Float32Array(meter.fftSize)
-  mix.connect(limit).connect(meter).connect(ctx.destination)
+  mix.connect(meter).connect(ctx.destination)
   pressure = ctx.createBiquadFilter()
   pressure.type = 'lowpass'
   pressure.frequency.value = 590
   pressure.Q.value = -3
-  const ocean = ctx.createBufferSource()
-  ocean.buffer = buffer(deepNoise(24000))
-  ocean.loop = true
-  ocean.connect(pressure).connect(gains.waves)
-  ocean.start()
-  let i = 0
-  function prepare() {
-    if (!cache[i]) cache[i] = buffer(call(24000, i))
-    if (++i < 3) setTimeout(prepare, 630)
-  }
-  let worker, url
-  function fallback() {
-    worker?.terminate()
-    if (url) URL.revokeObjectURL(url)
-    setTimeout(prepare, 520)
-  }
-  try {
-    url = URL.createObjectURL(new Blob([__SYNTH__], { type: 'text/javascript' }))
-    worker = new Worker(url)
-    worker.onerror = fallback
-    worker.onmessage = ({ data }) => {
-      if (!cache[data.index]) cache[data.index] = buffer(data.channels)
-      if (data.index === 2) URL.revokeObjectURL(url)
+  const rumble = ctx.createBiquadFilter()
+  rumble.type = 'highpass'
+  rumble.frequency.value = 52
+  rumble.Q.value = -3
+  pressure.connect(rumble).connect(gains.waves)
+  ctx.onstatechange = () => {
+    if (ctx.state === 'running') {
+      fade()
+      if (pending && audible) voice(true)
     }
-  } catch {
-    fallback()
+    document.dispatchEvent(new Event('soundstate'))
   }
+  document.addEventListener('visibilitychange', () => {
+    fade()
+    if (!document.hidden) unlock()
+  })
+  document.addEventListener(
+    'stoptide',
+    () => {
+      stopped = true
+      fade()
+    },
+    { once: true },
+  )
+  prepare('ocean')
+  prepare('call0')
+  // Keep later calls off the startup download path.
+  setTimeout(() => prepare('call1'), 7500)
+  setTimeout(() => prepare('call2'), 16000)
 }
 export function audio(on) {
-  if (!ctx)
+  if (stopped) return
+  if (!ctx && on) {
     try {
       start()
     } catch {
@@ -94,41 +183,58 @@ export function audio(on) {
       audible = false
       return
     }
+  }
   audible = on
+  if (!on) pending = false
   if (on) unlock()
-  mix.gain.setTargetAtTime(on ? 0.83 : 0, ctx.currentTime, on ? 0.38 : 0.058)
+  fade()
 }
 function voice(boost) {
-  const i = voiceId++ % 3,
-    src = ctx.createBufferSource(),
-    env = ctx.createGain()
-  src.buffer = cache[i] ?? (cache[i] = buffer(call(24000, i)))
-  const now = ctx.currentTime
-  if (playing) {
-    playing.env.gain.setTargetAtTime(0, now, 0.2)
-    playing.src.stop(now + 1.2)
+  if (!ctx || !audible || stopped) return
+  if (ctx.state !== 'running' || document.hidden) {
+    pending = boost
+    return
   }
+  const i = nextVoice % 3
+  const buffer = cache.get('call' + i) || cache.get('call0') || cache.get('call1') || cache.get('call2')
+  if (!buffer) {
+    pending = boost
+    if (boost) prepare('call0')
+    return
+  }
+  pending = false
+  nextVoice++
+  const src = ctx.createBufferSource(),
+    env = ctx.createGain(),
+    at = ctx.currentTime + 0.065
+  src.buffer = buffer
   src.connect(env).connect(gains.whales)
-  env.gain.value = boost ? 1.1 : 0.83
-  src.start()
+  env.gain.value = 0
+  env.gain.setTargetAtTime(boost ? 1.06 : 0.86, at, 0.042)
+  if (playing) {
+    const previous = playing
+    previous.env.gain.setTargetAtTime(0, at, 0.076)
+    // Leave more than ten time constants before the actual stop.
+    previous.src.stop(at + 0.84)
+  }
+  src.start(at)
   playing = { src, env }
   src.onended = () => {
     if (playing?.src === src) playing = null
     src.disconnect()
     env.disconnect()
   }
-  playAt = now + 22 + Math.random() * 8
+  playAt = at + 22 + Math.random() * 8
 }
 export function sing() {
   if (!audible) audio(true)
   if (ctx) voice(true)
 }
-let oldDepth = -1
 export function ambience() {
-  if (!ctx || !audible || ctx.state !== 'running') return
+  if (!ctx || !audible || ctx.state !== 'running' || document.hidden || stopped) return
   if (ctx.currentTime >= playAt) voice(false)
   if (Math.abs(oldDepth - S.depth) > 0.003) {
     oldDepth = S.depth
-    pressure.frequency.setTargetAtTime(735 - 500 * S.depth, ctx.currentTime, 0.44)
+    target(pressure.frequency, 735 - 500 * S.depth, 0.44)
   }
 }
