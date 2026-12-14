@@ -1,17 +1,4 @@
-import { T, V, TAU, sin, cos, sat, ease, mix, decay, min, max, exp } from './math.js'
-
-// Intersect the current leg, in pelvis coordinates, with a horizontal
-// fabric ring. Measure along the panel's actual outward direction.
-function legProjection({ h, k, a }, y, nx, nz) {
-  const from = y >= k.y ? h : k,
-    to = y >= k.y ? k : a
-  const t = sat((from.y - y) / max(0.08, from.y - to.y))
-  return nx * mix(from.x, to.x, t) + nz * mix(from.z, to.z, t)
-}
-export function clearance(legs, y, nx, nz) {
-  const reach = max(legProjection(legs[0], y, nx, nz), legProjection(legs[1], y, nx, nz))
-  return reach + mix(1.075, 0.735, ease((11.15 - y) / 5.4))
-}
+import { T, V, TAU, sin, cos, sat, ease, mix, decay, min, max, exp, state as S } from './core.js'
 
 // Constraint lattice in pelvis space, in original PMX units. Particles coincide
 // with the artist's skirt bones so their vertex weights retain all lace and seams.
@@ -32,11 +19,6 @@ export function clothSolver(rig, meta) {
         id,
         rest,
         normal,
-        above: j ? at(i, j - 1) : null,
-        // Only take in the back and adjacent side gores. Leave the waist,
-        // apron and front ruffles in the original cut.
-        back: ease((-normal.z + 0.05) / 0.93),
-        fit: 0,
         p: rest.clone(),
         v: V(),
         goal: V(),
@@ -72,7 +54,6 @@ export function clothSolver(rig, meta) {
     return { p, moved: p.clone() }
   })
   const sampleCloth = (i, j) => at(i, j).drape || at(i, j).p
-  const result = { cloth: sampleCloth, legs }
   let acc = 0
   function solve(h, t, wake) {
     const { fast, drift, lift, drag } = wake
@@ -83,26 +64,21 @@ export function clothSolver(rig, meta) {
       prev.copy(p)
       let trailing = r * r,
         phase = t * 1.34 - r * 4.6
-      let flap = sin(phase + 2.5 * normal.x + 1.7 * normal.z + drag) * 0.35 + 0.23 * cos(a * 3 + phase * 1.41)
+      let flap =
+        sin(phase + 2.5 * normal.x + 1.7 * normal.z + drag) * 0.35 + 0.23 * cos(a * 3 + phase * 1.41)
       let fold =
-        0.37 * sin(5 * a + phase + drag) + 0.17 * cos(a * 3 - r * 4 - t * 2.6) + 0.11 * sin(7 * a + 2 * phase)
+        0.37 * sin(5 * a + phase + drag) +
+        0.17 * cos(a * 3 - r * 4 - t * 2.6) +
+        0.11 * sin(7 * a + 2 * phase)
       let radial = 0.22 * (1 - fast) + 0.11 + trailing * (fold * (1.52 + 0.56 * fast) + flap * 0.97)
       goal.copy(rest).addScaledVector(normal, radial * r)
       goal.x += trailing * (drift * 2.44 + 0.73 * sin(phase + drag) + 0.21 * sin(a + phase * 0.72))
       goal.z +=
-        trailing * (lift * 2.02 + 0.68 * cos(phase * 0.8 + normal.x * 1.2 + drag) + 0.27 * sin(a * 2 + phase))
+        trailing *
+        (lift * 2.02 + 0.68 * cos(phase * 0.8 + normal.x * 1.2 + drag) + 0.27 * sin(a * 2 + phase))
       goal.y +=
         trailing *
-        (0.34 * (1 - fast) - 0.93 * fast + 0.38 * cos(phase + 3 * a) + 0.27 * sin(phase * 2 - 5 * a))
-      if (m.back > 0) {
-        const pull = m.back * ease((r - 0.04) / 0.62)
-        const depth = clearance(legs, rest.y, normal.x, normal.z) - rest.dot(normal)
-        const slack = 0.39 + 0.14 * (1 - fast) + 0.32 * ease((r - 0.73) / 0.27)
-        const gather = pull * min(1.45, max(0, -depth - slack))
-        m.fit = mix(m.fit, gather, decay(10, h))
-        goal.addScaledVector(normal, -m.fit)
-        goal.y -= pull * (0.32 + 0.22 * fast)
-      }
+        (0.54 * (1 - fast) - 0.66 * fast + 0.45 * cos(phase + 3 * a) + 0.27 * sin(phase * 2 - 5 * a))
       v.addScaledVector(force.subVectors(goal, p), h * (48 + 31 * fast)).multiplyScalar(dragRate)
       p.addScaledVector(v, h)
     }
@@ -116,13 +92,17 @@ export function clothSolver(rig, meta) {
         b.addScaledVector(tmp, -wb * delta)
       }
       // Move cloth outside the envelope of both moving legs, even on the outsweep.
-      for (let { p, rest, r, normal, w, above } of particles) {
-        if (!w) continue
-        // Keep the weft rows ordered as water catches the scalloped hem.
-        p.y = min(p.y, above.p.y - 0.24, rest.y + r * r * (0.89 - 0.32 * fast))
-        if (p.y > 11.3) continue
-        const gap = clearance(legs, p.y, normal.x, normal.z) + 0.13 - p.dot(normal)
-        if (gap > 0) p.addScaledVector(normal, min(0.83 * gap, 0.41))
+      for (let { p, normal, w } of particles) {
+        if (!w || p.y > 10.95) continue
+        const k = (11.31 - p.y) / 5.16
+        let boundary = 0
+        for (let leg of legs) {
+          if (k < 1) tmp.copy(leg.h).lerp(leg.k, k)
+          else tmp.copy(leg.k).lerp(leg.a, k - 1)
+          boundary = max(boundary, normal.x * tmp.x + normal.z * tmp.z)
+        }
+        let gap = boundary + mix(0.93, 0.63, sat(k)) - p.dot(normal)
+        if (gap > 0) p.addScaledVector(normal, min(gap * 0.73, 0.34))
       }
     }
     for (let m of particles)
@@ -161,23 +141,10 @@ export function clothSolver(rig, meta) {
         if (!m.drape) m.drape = V()
         m.drape.copy(m.p).addScaledVector(normal, fold)
         m.drape.y +=
-          r * r * (0.22 * sin(wave + 4 * a) + 0.17 * cos(wave * 1.23 - 3 * a) + 0.26 * (1 - 2 * wake.fast))
-        const upper = sampleCloth(i, j - 1)
-        const gather = m.back * ease((r - 0.04) / 0.59)
-        m.drape.y -= 0.26 * gather
-        m.drape.y = min(m.drape.y, upper.y - 0.2, m.rest.y + r * r * (0.94 - 0.34 * wake.fast))
-        // Slide the upper back along the moving thigh envelope. Preserve
-        // some loose fabric for ripples and release it at the lace.
-        if (m.drape.y < 11.3) {
-          const kick = clearance(legs, m.drape.y, normal.x, normal.z)
-          const allowance = 0.33 + 0.18 * (1 - wake.fast) + 0.28 * ease((r - 0.76) / 0.24)
-          const surface = max(kick + allowance, m.rest.dot(normal) - 1.49)
-          const excess = m.drape.dot(normal) - surface
-          const takeIn = 0.5 * (excess + Math.sqrt(excess * excess + 0.014))
-          const push = kick + 0.11 - m.drape.dot(normal)
-          m.drape.addScaledVector(normal, max(push, -gather * takeIn * 0.85))
-        }
-        rig[m.id].position.subVectors(m.drape, upper)
+          r *
+          r *
+          (0.22 * sin(wave + 4 * a) + 0.17 * cos(wave * 1.23 - 3 * a) + 0.26 * (1 - 2 * wake.fast))
+        rig[m.id].position.subVectors(m.drape, j === 1 ? at(i, 0).p : at(i, j - 1).drape)
       }
     // The apron rides on the front panels but remains free at its lower edge.
     for (let i = 0; i < 40; i++) {
@@ -197,13 +164,13 @@ export function clothSolver(rig, meta) {
       moved.z += (0.09 * row) / 4 + (0.09 * sin(2.6 * t + 0.44 * i) * row * row) / 16
       rig[i + 364].position.subVectors(moved, apron[i - 1].moved)
     }
-    return result
+    return sampleCloth
   }
 }
 
 // Resolve the relative current in the moving character's coordinates. Acceleration
 // and turning enter as inertial deflections with a separate lag for the ends.
-export function currentSolver(doll, S) {
+export function currentSolver(doll) {
   const inverse = new T.Quaternion(),
     water = V()
   let wake = { drift: 0, lift: 0, fast: 0, drag: 0, tipX: 0, tipZ: 0 },

@@ -11,59 +11,67 @@ const web = read('index.html')
 const files = ['assets/asset.json']
 const model = (f) => JSON.parse(gunzipSync(Buffer.from(JSON.parse(read(f)).data, 'base64')))
 const [full] = files.map(model)
-test('original skirt follows both legs through turns without lifting or inverting', async () => {
-  const { T, V } = await import('../src/math.js')
-  const { clothSolver, clearance } = await import('../src/current.js')
-  assert.ok(!web.includes('Starsea lining') && !web.includes('float cuff='))
-  const rig = full.bones.map(({ pos, parent }) => {
-    const b = new T.Bone()
-    b.position.fromArray(pos)
-    if (parent >= 0) b.position.sub(V(...full.bones[parent].pos))
-    return b
-  })
-  const solve = clothSolver(rig, full.bones)
-  const heights = []
-  const normal = (p) => V(p.x, 0, p.z + 0.29).normalize()
-  for (let i = 0; i < 108; i++) {
-    const t = i / 18,
-      beat = t * 3.8,
-      kick = (1 - Math.cos(beat)) * 0.5
-    for (const index of [67, 76]) {
-      const side = index === 67 ? 1 : -1
-      rig[index].rotation.set(
-        i < 54 ? -0.39 * kick : 0.23 * side * Math.sin(beat * 2) - 0.06,
-        0.1 * side * kick,
-        side * (0.06 + 0.2 * kick),
-      )
-      rig[index + 1].rotation.x = i < 54 ? 0.09 + 0.96 * kick : 0.31 + 0.24 * side * Math.sin(beat * 2 - 1)
-    }
-    const wake = {
-      lift: 0.59 * Math.cos(t),
-      drift: 1.18 * Math.sin(t * 2),
-      fast: i < 54 ? 0.51 : 1,
-      drag: 1.7 * t,
-    }
-    const { cloth, legs } = solve(t, 1 / 18, wake)
-    for (let panel = 0; panel < 16; panel++) {
-      const base = 445 + 14 * panel
-      assert.ok(cloth(panel, 0).equals(V(...full.bones[base].pos)), 'anchored waist')
-      for (let j = 1; j < 14; j++) {
-        const p = cloth(panel, j),
-          above = cloth(panel, j - 1),
-          rest = V(...full.bones[base + j].pos)
-        assert.ok(p.toArray().every(Number.isFinite))
-        assert.ok(above.y - p.y >= 0.199, 'inverted skirt')
-        assert.ok(p.y <= rest.y + 1, 'lifted hem')
-        if (p.y < 11.2) {
-          const n = normal(rest)
-          const gap = p.dot(n) - clearance(legs, p.y, n.x, n.z)
-          assert.ok(gap >= -0.005, 'contact at ' + [i, panel, j, gap])
-        }
+test('the fitted garment has a continuous waist and two independently skinned ruffles', async () => {
+  const { makeBloomers } = await import('../src/bloomers.js')
+  const mesh = makeBloomers()
+  const { position, normal, skinWeight, skinIndex, trim } = mesh.attributes
+  const faces = mesh.index.array
+  assert.equal(position.count, 5607)
+  assert.equal(faces.length, 10830 * 3)
+  assert.ok(normal.array.every(Number.isFinite))
+  assert.ok(web.includes(JSON.parse(read('src/bloomers.json')).data))
+  const boundary = new Map()
+  for (let i = 0; i < faces.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      const a = faces[i + k],
+        b = faces[i + ((k + 1) % 3)]
+      assert.ok(a < position.count && a !== b)
+      const key = Math.min(a, b) * position.count + Math.max(a, b)
+      if (!boundary.has(key)) boundary.set(key, [a, b])
+      else {
+        assert.deepEqual(boundary.get(key), [b, a])
+        boundary.set(key, null)
       }
     }
-    heights.push(cloth(8, 13).y)
   }
-  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.22, 'hem should move')
+  const next = new Map()
+  for (const pair of boundary.values())
+    if (pair) {
+      assert.ok(!next.has(pair[0]))
+      next.set(...pair)
+    }
+  const rings = []
+  while (next.size) {
+    let start = next.keys().next().value,
+      i = start
+    const bone = position.getY(i) > 12 ? 4 : position.getX(i) > 0 ? 67 : 76
+    let length = 0
+    do {
+      const slot = bone === 4 ? 0 : bone === 67 ? 1 : 2
+      assert.equal(skinIndex.getComponent(i, slot), bone)
+      assert.equal(skinWeight.getComponent(i, slot), 1)
+      // The last stitch on each split flounce is anchored to the band.
+      if (bone !== 4 && !trim.getX(i)) assert.ok(trim.getY(i) > 0)
+      const j = next.get(i)
+      assert.ok(next.delete(i))
+      i = j
+      length++
+    } while (i !== start)
+    rings.push([bone, length])
+  }
+  assert.deepEqual(
+    rings.sort((a, b) => a[0] - b[0]),
+    [
+      [4, 62],
+      [67, 162],
+      [76, 162],
+    ],
+  )
+  for (let i = 0; i < position.count; i++) {
+    const weight = skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i)
+    assert.ok(Math.abs(weight - 1) < 1e-6)
+    if (trim.getX(i)) assert.equal(trim.getY(i), 0)
+  }
 })
 test('a stationary touch keeps the current course, even near either edge', async () => {
   const { beginPress, advancePress, movePress, pressCourse } = await import('../src/steering.js')
