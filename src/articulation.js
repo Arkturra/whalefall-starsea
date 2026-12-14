@@ -1,4 +1,4 @@
-import { T, V, TAU, sin, cos, sat, ease, mix, decay, min, max, exp, state as S } from './core.js'
+import { T, V, TAU, sin, cos, sat, ease, mix, decay, min, max, state as S } from './core.js'
 
 // Map the curled model-space centreline to arc length. The original mesh,
 // atlas and skeleton in asset.json are never overwritten.
@@ -112,49 +112,6 @@ export function foot(rig, meta, hip, sign, point, out, flutter, side) {
   )
   rig[hip + 5].rotation.x = toe
   rig[hip + 7].rotation.x = toe
-}
-
-// Independent knuckle timing. The palm cups during the catch and opens
-// during recovery. The pinky trails the index finger by a fraction of a beat.
-const knuckle = new T.Quaternion(),
-  palm = V(),
-  bendAxis = V()
-export function articulateHand(rig, wrist, sign, phase, pressure, t, side) {
-  const sw = S.swim
-  const u = phase
-  const pulse = mix(0.5 + 0.5 * cos(side), 0.5 + 0.5 * cos(u - 3.2), sw)
-  const load = sat(0.85 * pressure + 0.15 * pulse)
-  const fan = sat(0.39 + 0.42 * sin(u - 1.4) + 0.18 * cos(t * 2.3 + sign) - 0.18 * load)
-  palm.set(-sign * 0.68, -0.733, 0).normalize()
-  for (let l = 0; l < 4; l++) {
-    let delay = l * 0.43
-    let wave = mix(side * 1.16, u, sw) - delay
-    const flex = sat(
-      0.46 * load +
-        0.11 +
-        0.129 * cos(wave - 3.38) +
-        0.059 * sin(2 * wave - 1.22) +
-        0.048 * sin(t * 2.61 - l * 0.4),
-    )
-    const spread = sign * [0.083, 0.019, -0.041, -0.117][l] * (0.33 + fan * 0.72)
-    const base = wrist + 4 + l * 3
-    bendAxis.set(-0.03 * sign, 0.033, -sign).normalize()
-    const knuckles = [
-      -0.035 + 0.352 * flex + 0.034 * l + 0.072 * sin(wave - 0.19),
-      0.036 + (0.467 + 0.029 * l) * flex + 0.048 * sin(wave - 0.58),
-      0.019 + 0.295 * flex + 0.038 * sin(wave - 0.95),
-    ]
-    for (let r = 0; r < 3; r++) rig[base + r].quaternion.setFromAxisAngle(bendAxis, knuckles[r])
-    rig[base].quaternion.premultiply(knuckle.setFromAxisAngle(palm, spread))
-  }
-  const grip = sat(0.15 + 0.55 * load + 0.13 * sin(u - 1) + 0.12 * (1 - fan))
-  rig[wrist + 1].rotation.set(
-    -0.084 - 0.12 * grip,
-    sign * (0.046 + 0.306 * grip - 0.12 * fan),
-    -sign * (0.012 + 0.19 * grip),
-  )
-  rig[wrist + 2].rotation.set(-0.041, sign * (0.015 + 0.18 * grip), -sign * (0.024 + 0.19 * grip))
-  rig[wrist + 3].rotation.set(-0.018, sign * 0.073, -sign * (0.02 + 0.26 * grip))
 }
 
 // Drive absolute tangents in pelvis space, not cumulative rotations. Test

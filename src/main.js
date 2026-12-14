@@ -1,3 +1,4 @@
+import { holdMs, beginPress, advancePress, movePress, pressCourse } from './steering.js'
 import { prepare, atStage } from './loader.js'
 import {
   metrics,
@@ -8,7 +9,6 @@ import {
   sin,
   cos,
   pow,
-  abs,
   exp,
   min,
   max,
@@ -46,7 +46,6 @@ let yaw = 0,
   wait = 0
 let dragging = null,
   pinch = 0,
-  hold = false,
   gesture = false,
   clean = false
 const touches = new Map(),
@@ -177,20 +176,18 @@ function full() {
     document.documentElement.requestFullscreen().catch(() => toast('浏览器未允许全屏'))
   else toast('请使用浏览器的全屏功能')
 }
+function cancelPress() {
+  dragging = null
+  touches.clear()
+  pinch = 0
+  gesture = false
+  S.aim = null
+}
 function reset() {
+  cancelPress()
   S.travel.setScalar(0)
   S.delta.setScalar(0)
-  S.pace =
-    S.trip =
-    S.push =
-    S.braking =
-    S.heading =
-    S.swim =
-    S.pitch =
-    S.height =
-    S.blend =
-    headingCam =
-      0
+  S.pace = S.trip = S.push = S.braking = S.heading = S.swim = S.pitch = S.height = S.blend = headingCam = 0
   S.stars = 0
   S.resetWhale = true
   S.nav = false
@@ -249,7 +246,16 @@ function bind() {
     S.intro = 0
     paused = false
     setCruise(!S.auto)
-    toast(S.auto ? '自动巡游 · A / D 转向' : '手动游动 · 按住 W 前进')
+    const touch = matchMedia('(pointer:coarse)').matches
+    toast(
+      S.auto
+        ? touch
+          ? '自动巡游'
+          : '自动巡游 · A / D 转向'
+        : touch
+          ? '长按直游 · 滑动改变方向'
+          : '手动游动 · 按住 W 前进',
+    )
   }
   $('#stroke').onclick = () => setStyle((S.style + 1) % 3)
   setCruise(true)
@@ -345,10 +351,10 @@ function bind() {
   addEventListener('keyup', (e) => delete keys[keyCodeFor(e)])
   addEventListener('blur', () => {
     Object.keys(keys).forEach((k) => delete keys[k])
-    dragging = null
-    touches.clear()
-    hold = false
-    S.aim = null
+    cancelPress()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelPress()
   })
   canvas.addEventListener(
     'wheel',
@@ -370,12 +376,11 @@ function bind() {
     if (touches.size > 1) {
       pinch = span()
       gesture = true
-      hold = false
+      dragging = null
       S.aim = null
       return
     }
-    dragging = { x: e.clientX, y: e.clientY, yaw, pitch, at: performance.now() }
-    hold = false
+    dragging = beginPress(e, performance.now(), yaw, pitch)
     gesture = false
   }
   canvas.onpointermove = (e) => {
@@ -388,10 +393,11 @@ function bind() {
       pinch = d
       return
     }
-    if (!dragging || pinch || hold) return
+    if (!dragging || touches.size !== 1 || dragging.id !== e.pointerId) return
+    movePress(dragging, e, performance.now(), S, min(innerWidth, innerHeight))
     let x = e.clientX - dragging.x,
       y = e.clientY - dragging.y
-    if (Math.hypot(x, y) > 5) gesture = true
+    if (dragging.mode === 'orbit') gesture = true
     if (gesture) {
       yaw = dragging.yaw - x * 0.0053
       pitch = clamp(dragging.pitch + y * 0.0032, -0.22, 0.51)
@@ -401,7 +407,7 @@ function bind() {
     if (!touches.has(e.pointerId)) return
     touches.delete(e.pointerId)
     if (touches.size) return
-    if (!gesture && !hold && dragging) {
+    if (!gesture && dragging?.mode === 'waiting' && performance.now() - dragging.at < holdMs) {
       screen(e)
       if (leviathan.visible && ray.intersectObject(leviathan, true).length) whaleSong()
       else {
@@ -412,18 +418,13 @@ function bind() {
         bubbles(S.stir, 9)
       }
     }
-    dragging = null
-    pinch = 0
-    S.aim = null
-    hold = false
+    cancelPress()
   }
-  canvas.onpointercancel = () => {
-    touches.clear()
-    dragging = null
-    hold = false
-    S.aim = null
-    pinch = 0
+  canvas.onpointercancel = cancelPress
+  canvas.onlostpointercapture = (e) => {
+    if (touches.has(e.pointerId)) cancelPress()
   }
+  canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.ondblclick = (e) => e.preventDefault()
 }
 const down = (k) => (keys[k] ? 1 : 0)
@@ -445,6 +446,7 @@ function setStyle(i) {
   toast('泳姿 · ' + $('#styleName').textContent)
 }
 function choose(i) {
+  cancelPress()
   const curtain = $('#jump')
   curtain.classList.add('cover')
   setTimeout(() => {
@@ -483,20 +485,21 @@ function steer(dt, now) {
   S.push = max(0, (S.push || 0) - dt)
   if (S.braking > 0) brake = 1
   if (S.push > 0) go = 1
-  if (dragging && !gesture && now - dragging.at > 315) {
-    hold = true
-    turn = clamp(pointer.x * 1.48, -1, 1)
-    dive = clamp(pointer.y * 1.42, -1, 1)
-    if (abs(pointer.x) < 0.1) turn = 0
-    if (abs(pointer.y) < 0.17) dive = 0
+  if (dragging) advancePress(dragging, now, S, min(innerWidth, innerHeight))
+  const guiding = dragging?.mode === 'swim'
+  if (guiding) {
+    const course = pressCourse(dragging, S)
+    turn = course.turn
+    dive = course.dive
     go = 1
+    paused = false
   }
   if ((go || brake) && S.auto) setCruise(false)
   S.intro = max(0, S.intro - dt)
   if (go || turn || dive || brake || (S.auto && !S.intro)) S.nav = true
   S.blend = mix(S.blend, +S.nav, decay(1.39, dt))
   if (S.auto && !turn && S.nav) turn = (0.031 * cos(S.trip * 0.32) * S.pace) / 2.85
-  S.turn = mix(S.turn, turn, decay(4.2, dt))
+  S.turn = mix(S.turn, turn, decay(guiding ? 11.5 : 4.2, dt))
   S.heading += S.turn * dt * 1.35
   S.bank = mix(S.bank, S.turn, decay(3.48, dt))
   S.forward.set(sin(S.heading), 0, -cos(S.heading))
@@ -596,8 +599,7 @@ function camera(t, dt) {
     eye.copy(target).add(dir.set(sin(a) * cos(p), sin(p), cos(a) * cos(p)).multiplyScalar(radius))
     eye.y = max(-1.22, eye.y)
   }
-  let fov =
-    S.view === 1 ? clamp(75 * dolly, 38, 95) : S.view === 2 ? 35 : 35 + nav * 6.36 + S.speed * 1.17
+  let fov = S.view === 1 ? clamp(75 * dolly, 38, 95) : S.view === 2 ? 35 : 35 + nav * 6.36 + S.speed * 1.17
   cam.fov = mix(cam.fov, fov, k)
   cam.updateProjectionMatrix()
   cam.position.lerp(eye, k)
@@ -700,7 +702,7 @@ async function main() {
           if (!dragging && !gesture && !boot.stopped)
             toast(
               matchMedia('(pointer:coarse)').matches
-                ? '长按引导游动　·　双指缩放　·　轻触巨鲸聆听鲸歌'
+                ? '长按直游　·　滑动转向　·　双指缩放'
                 : 'V 背后追踪　·　A / D 转向　·　S 停游　·　N 换海域',
             )
         }, 1050)

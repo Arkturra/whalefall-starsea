@@ -29,6 +29,7 @@ body {
   inset: 0;
 }
 #ocean {
+  -webkit-touch-callout: none;
   touch-action: none;
   cursor: grab;
 }

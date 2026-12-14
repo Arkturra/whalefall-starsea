@@ -1,12 +1,5 @@
-import * as T from 'three'
-export { T }
-export const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z),
-  { sin, cos, PI, exp, pow, min, max, sqrt, abs } = Math,
-  TAU = PI * 2
-export const sat = (x) => min(1, max(0, x)),
-  mix = (a, b, t) => a + (b - a) * t,
-  ease = (x) => sat(x) ** 2 * (3 - 2 * sat(x)),
-  decay = (k, dt) => 1 - exp(-k * dt)
+import { T, V, sin, cos, PI, exp, pow, min, max, sqrt, abs, TAU, sat, mix, ease, decay } from './math.js'
+export * from './math.js'
 let seed = 123456
 export const rand = (a = 0, b = 1) =>
     mix(a, b, (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296),

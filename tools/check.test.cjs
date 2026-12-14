@@ -11,6 +11,89 @@ const web = read('index.html')
 const files = ['assets/asset.json']
 const model = (f) => JSON.parse(gunzipSync(Buffer.from(JSON.parse(read(f)).data, 'base64')))
 const [full] = files.map(model)
+test('a stationary touch keeps the current course, even near either edge', async () => {
+  const { beginPress, advancePress, movePress, pressCourse } = await import('../src/steering.js')
+  const state = { heading: 1.83, height: 0.24 }
+  for (const x of [15, 196, 370]) {
+    const touch = { pointerType: 'touch', pointerId: 5, clientX: x, clientY: 690 }
+    const p = beginPress(touch, 0, 0, 0)
+    movePress(p, { ...touch, clientX: x + 6, clientY: 686 }, 130, state, 393)
+    advancePress(p, 320, state, 393)
+    assert.equal(p.mode, 'swim')
+    movePress(p, { ...touch, clientX: x - 9 }, 560, state, 393)
+    assert.deepEqual(pressCourse(p, state), { turn: 0, dive: 0 })
+    const direction = x > 196 ? -1 : 1
+    movePress(p, { ...touch, clientX: x + direction * 91, clientY: 630 }, 800, state, 393)
+    const course = pressCourse(p, state)
+    assert.ok(course.turn * direction > 0 && course.dive > 0)
+    for (const fps of [15, 30, 60, 120]) {
+      const s = { ...state }
+      let yawRate = 0
+      for (let i = 0; i < fps * 6; i++) {
+        const { turn, dive } = pressCourse(p, s)
+        yawRate += (turn - yawRate) * (1 - Math.exp(-11.5 / fps))
+        s.heading += (yawRate * 1.35) / fps
+        s.height += (dive * 1.68) / fps
+      }
+      assert.ok(Math.abs(s.heading - p.targetHeading) < 0.0001)
+      assert.ok(Math.abs(s.height - p.targetHeight) < 0.0001)
+    }
+  }
+})
+test('dragging before the hold threshold stays in camera orbit', async () => {
+  const { beginPress, advancePress, movePress } = await import('../src/steering.js')
+  const touch = { pointerType: 'touch', pointerId: 8, clientX: 45, clientY: 40 }
+  const p = beginPress(touch, 0, 0, 0)
+  movePress(p, { ...touch, clientX: 115 }, 118, {}, 393)
+  advancePress(p, 2500, {}, 393)
+  assert.equal(p.mode, 'orbit')
+})
+test('both palms roll with the stroke and keep the wrist close to forearm alignment', async () => {
+  const { createStroke } = await import('../src/stroke.js')
+  const { T, V } = await import('../src/math.js')
+  const rig = full.bones.slice(0, 66).map(() => new T.Bone())
+  rig.forEach((b, i) => {
+    const { parent, pos } = full.bones[i]
+    b.position.fromArray(pos)
+    if (parent >= 0) {
+      b.position.sub(V(...full.bones[parent].pos))
+      rig[parent].add(b)
+    }
+  })
+  const state = { speed: 0.82, swim: 1, pace: 2.85, nav: true, bank: 0 }
+  const stroke = createStroke(rig, full.bones, state)
+  const position = (i) => rig[i].getWorldPosition(V())
+  const direction = (i, j) => position(j).sub(position(i)).normalize()
+  for (const style of [0, 1]) {
+    state.cross = style
+    const normals = [[], []]
+    for (let tick = -128; tick < 128; tick++) {
+      state.time = 8 + tick / 64
+      state.cycle = 4 + tick / 128
+      for (let j = 0; j < 2; j++) {
+        stroke(j, state.time * 2.18 + Math.PI * j, state.time, 1 / 64, 0)
+        if (tick < 0) continue
+        const w = 23 + j * 27,
+          axis = direction(w, w + 7)
+        const normal = axis
+          .clone()
+          .cross(direction(w + 13, w + 4))
+          .normalize()
+        if (j) normal.negate()
+        assert.ok(axis.angleTo(direction(w - 5, w)) < 0.3)
+        if (tick > 0) assert.ok(normal.angleTo(normals[j].at(-1)) < 0.2)
+        normals[j].push(normal)
+      }
+    }
+    for (const [j, path] of normals.entries()) {
+      const at = (phase) => path[(phase + j * style * 64) % 128]
+      assert.ok(at(0).z > 0.85, 'palm flat during glide')
+      assert.ok(at(style ? 32 : 48).y < -0.85, 'palm presses back in pull')
+      assert.ok(at(style ? 88 : 80).x * (j ? -1 : 1) < -0.52, 'palm turns inward on recovery')
+      assert.ok(at(127).angleTo(at(0)) < 0.2, 'smooth cycle seam')
+    }
+  }
+})
 test('web entry is self-contained except for same-origin model, images and audio', () => {
   assert.ok(Buffer.byteLength(web) < 1100000)
   assert.doesNotMatch(

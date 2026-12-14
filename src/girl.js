@@ -1,4 +1,5 @@
-import { fitRig, foot, articulateHand, makeTail } from './articulation.js'
+import { fitRig, foot, makeTail } from './articulation.js'
+import { createStroke } from './stroke.js'
 import { clothSolver, currentSolver } from './current.js'
 import {
   T,
@@ -16,7 +17,6 @@ import {
   ease,
   sat,
   uni,
-  decay,
   state as S,
   cam,
   world,
@@ -28,8 +28,8 @@ import {
 } from './core.js'
 // These capsule endpoints share the exact world pose used by the skinning palette.
 const contacts = [
-  13, 18, 23, 29, 40, 45, 50, 56, 67, 68, 69, 76, 77, 78, 6, 4, 8, 434, 435, 436, 437, 438, 439, 440,
-  557, 561, 565, 570,
+  13, 18, 23, 29, 40, 45, 50, 56, 67, 68, 69, 76, 77, 78, 6, 4, 8, 434, 435, 436, 437, 438, 439, 440, 557,
+  561, 565, 570,
 ].map((i) => ({ i, v: V() }))
 const rear = V(),
   down = V(),
@@ -232,7 +232,7 @@ void main(){
 }`
 export const doll = new T.Group()
 world.add(doll)
-let rig, meta, body, veil, dress, flow, water, tailPose
+let rig, meta, strokeArm, body, veil, dress, flow, water, tailPose
 const mood = new T.Vector4(),
   dynamics = []
 const unpack = (cls, s) => {
@@ -309,6 +309,7 @@ export function load({ geo: a, textures }) {
   doll.add(body)
   doll.scale.setScalar(0.118)
   veil = makeVeil()
+  strokeArm = createStroke(rig, meta, S)
   dress = clothSolver(rig, meta)
   flow = currentSolver(doll)
   tailPose = makeTail(rig, meta)
@@ -340,8 +341,7 @@ function drift(t, dt) {
       const windX = mix(drift, tipX, r),
         windZ = mix(lift, tipZ, r)
       let spread =
-        (0.054 * sin(wave) + 0.027 * cos(depth * 0.84 - t * 1.48 + rootX + x * 0.39)) *
-        (0.84 + fast * 0.56)
+        (0.054 * sin(wave) + 0.027 * cos(depth * 0.84 - t * 1.48 + rootX + x * 0.39)) * (0.84 + fast * 0.56)
       let weight = depth === 0 ? 0.32 : depth === 1 ? 0.256 : depth === 2 ? 0.119 : 0.018
       // Counter the swimming head tilt and leave the ends to follow the current.
       tx =
@@ -371,44 +371,6 @@ function drift(t, dt) {
   const cloth = dress(t, dt, water)
   tailPose(t, dt, water, cloth)
 }
-// One row per 1/16 cycle, in degrees. Elevation, forward reach, upper arm
-// rotation, elbow bend, forearm pronation, wrist curl and water pressure.
-const breast = [
-  [85, 17, -78, 12, -8, 1, 0.1],
-  [85, 16, -76, 11, -6, 1, 0.1],
-  [81, 15, -69, 10, -5, 2, 0.12],
-  [73, 15, -56, 13, -9, 5, 0.22],
-  [62, 16, -39, 22, -13, 8, 0.4],
-  [49, 19, -23, 36, -14, 10, 0.62],
-  [36, 24, -14, 55, -10, 9, 0.78],
-  [26, 31, -16, 68, -4, 6, 0.83],
-  [17, 42, -24, 80, 4, 5, 0.8],
-  [15, 49, -38, 83, 14, 3, 0.66],
-  [25, 53, -54, 75, 19, 1, 0.51],
-  [43, 49, -68, 62, 16, -2, 0.32],
-  [62, 40, -77, 47, 10, -2, 0.23],
-  [74, 30, -81, 32, 3, 0, 0.17],
-  [81, 22, -81, 21, -3, 1, 0.12],
-  [84, 18, -80, 15, -7, 1, 0.1],
-]
-const crawl = [
-  [83, 17, -64, 11, -17, 1, 0.1],
-  [81, 18, -50, 14, -22, 4, 0.14],
-  [74, 21, -33, 26, -24, 8, 0.41],
-  [60, 25, -12, 46, -16, 9, 0.71],
-  [38, 31, 11, 68, -2, 7, 0.85],
-  [9, 37, 27, 76, 12, 4, 0.88],
-  [-22, 36, 39, 64, 20, 2, 0.82],
-  [-49, 27, 45, 43, 26, 1, 0.65],
-  [-64, 15, 38, 26, 22, 1, 0.42],
-  [-58, 9, 20, 30, 14, 3, 0.27],
-  [-36, 13, 1, 46, 2, 5, 0.19],
-  [-7, 21, -19, 58, -12, 8, 0.18],
-  [23, 24, -38, 58, -24, 9, 0.15],
-  [49, 22, -56, 45, -28, 7, 0.19],
-  [68, 19, -66, 28, -23, 4, 0.16],
-  [80, 18, -69, 16, -18, 1, 0.13],
-]
 function sample(track, cycle, j) {
   let x = (cycle % 1) * track.length,
     k = Math.floor(x),
@@ -438,128 +400,6 @@ const frogTrack = [
 const qA = new T.Quaternion(),
   qB = qA.clone(),
   euler = new T.Euler()
-const radians = PI / 180
-// A periodic cubic B-spline keeps angular speed and acceleration continuous,
-// including at the seam between two strokes.
-function motion(track, phase, c) {
-  const x = (phase - Math.floor(phase)) * track.length,
-    i = Math.floor(x),
-    u = x - i,
-    v = 1 - u,
-    n = track.length
-  return (
-    (track[(i + n - 1) % n][c] * v * v * v +
-      track[i][c] * (4 - 6 * u * u + 3 * u * u * u) +
-      track[(i + 1) % n][c] * (4 - 6 * v * v + 3 * v * v * v) +
-      track[(i + 2) % n][c] * u * u * u) /
-    6
-  )
-}
-const armFrames = []
-function armFrame(j) {
-  const a = 13 + 27 * j,
-    s = j ? -1 : 1
-  const direction = (i, k) =>
-    V(...meta[k].pos)
-      .sub(V(...meta[i].pos))
-      .normalize()
-  const basis = (v) =>
-    new T.Quaternion().setFromEuler(
-      new T.Euler(0, -s * Math.asin(v.z), s * Math.atan2(v.y, s * v.x), 'ZYX'),
-    )
-  const upper = direction(a, a + 5),
-    lower = direction(a + 5, a + 10)
-  const U = basis(upper),
-    L = basis(lower),
-    H = basis(direction(a + 10, a + 17))
-  return {
-    angles: new Float64Array(7),
-    ready: false,
-    upper,
-    lower,
-    U,
-    L,
-    ui: U.clone().invert(),
-    li: L.clone().invert(),
-    hi: H.invert(),
-  }
-}
-const turnQ = new T.Quaternion(),
-  armQ = new T.Quaternion(),
-  localQ = new T.Quaternion()
-const timeConstants = [0.048, 0.048, 0.065, 0.052, 0.077, 0.071, 0.082]
-function strokeArm(j, side, t, dt, home) {
-  const sign = j ? -1 : 1,
-    a = 13 + 27 * j,
-    elbow = a + 5,
-    wrist = a + 10
-  const frame = armFrames[j] ?? (armFrames[j] = armFrame(j))
-  const { upper, lower, U, L, ui, li, hi, angles: path } = frame
-  const sw = S.swim,
-    change = S.cross,
-    cycle = S.cycle
-  const alt = cycle + j * 0.5,
-    reach = home * (j ? 0.24 + 0.12 * sin(t) : 0.54 + 0.42 * cos(0.92 * t))
-  const wave = sin(side),
-    flow = cos(side - 0.42)
-  const idle = [
-    mix(-42 + 24 * wave, 19, reach),
-    mix(14 + 7 * flow, 18, reach),
-    -13 - 21 * flow,
-    mix(35 + 14 * flow, 14, reach),
-    -18 + 12 * wave,
-    4 + 5 * flow,
-    0.22 + 0.105 * wave,
-  ]
-  if (j === 0 && S.time < 3.3 && !S.nav) {
-    const fade = ease((t - 0.74) / 2.56)
-    idle[0] = mix(15, idle[0], fade)
-    idle[1] = mix(13, idle[1], fade)
-    idle[3] = mix(14, idle[3], fade)
-    idle[2] = mix(-34, idle[2], fade)
-  }
-  for (let k = 0; k < 7; k++) {
-    const lag = k === 4 ? 0.006 : k === 5 ? 0.011 : k === 6 ? 0.008 : 0
-    const target = mix(motion(breast, cycle - lag, k), motion(crawl, alt - lag, k), change)
-    const desired = mix(idle[k], target, sw) * (k === 6 ? 1 : radians)
-    // Proximal joints lead, with a longer settling time at the palm.
-    // Limit the angular step during a reset or a sudden change of stroke.
-    const limit = (k === 0 ? 5.25 : k === 5 ? 2.18 : 5.9) * dt * (1 + 0.53 * sat((S.pace - 2.85) / 3.6))
-    const move = (desired - path[k]) * decay(1 / timeConstants[k], dt)
-    path[k] = frame.ready ? path[k] + max(-limit, min(limit, move)) : desired
-  }
-  frame.ready = true
-  const [sweep, pitch, twist, flex, roll, curl, pressure] = path
-  // The collarbone slides up and forward ahead of the hand. Compensate
-  // in the shoulder so raising it doesn't pull the forearm across the face.
-  const lead = mix(motion(breast, cycle + 0.014, 0), motion(crawl, alt + 0.014, 0), change)
-  const lift = mix(ease((idle[0] + 65) / 138), ease((lead + 48) / 129), sw)
-  const forward = mix(0.058 + 0.03 * flow, 0.015 + 0.181 * lift + 0.084 * sin(pitch), sw)
-  set(a - 1, 0.031 * sw * sin(alt * TAU), -sign * forward, sign * (-0.053 + 0.317 * lift))
-  const clav = rig[a - 1].quaternion
-  // Use the measured bone axes in the imported pose. Only the shoulder
-  // determines the bending plane. Spread long-axis rotation over the sleeve.
-  const socket = twist * 0.47
-  armQ.setFromEuler(euler.set(socket, -sign * pitch, sign * sweep, 'ZYX')).multiply(ui)
-  rig[a].quaternion.copy(localQ.copy(clav).invert().multiply(armQ))
-  for (let i = 0; i < 4; i++)
-    rig[a + 1 + i].quaternion.setFromAxisAngle(upper, sign * (twist - socket) * (i === 0 ? 1 : i * 0.25))
-  // One degree of freedom at the elbow. The wrist follows the forearm,
-  // without a direction-vector flip at the end of a reach.
-  turnQ.setFromAxisAngle(yAxis, -sign * flex)
-  rig[elbow].quaternion.copy(U).multiply(turnQ).multiply(li)
-  for (let i = 0; i < 4; i++)
-    rig[elbow + 1 + i].quaternion.setFromAxisAngle(lower, sign * roll * (i === 0 ? 1 : i * 0.25))
-  const phase = cycle * TAU + j * PI * change
-  const drift = mix(0.056 * sin(side - 0.4), 0.042 * sin(phase - 0.81) - 0.023 * pressure, sw)
-  const bend = curl + 0.012 * sin(2.4 * t + j) - 0.03 * min(1, S.speed) * sw * (1 - pressure)
-  rig[wrist].quaternion
-    .copy(L)
-    .multiply(turnQ.setFromEuler(euler.set(0, -sign * drift, -sign * bend, 'ZYX')))
-    .multiply(hi)
-  articulateHand(rig, wrist, sign, phase, pressure, t, side)
-}
-const yAxis = V(0, 1, 0)
 export function animateGirl(t, dt) {
   const s = sin(t * 1.18),
     f = sin(t * 0.74),
@@ -575,11 +415,7 @@ export function animateGirl(t, dt) {
     tread = t * 2.18
   const home = 1 - nav
   doll.position
-    .set(
-      home * (-1.01 + 0.055 * f),
-      -0.117 + 0.067 * s + 0.095 * sw * undulate,
-      home * (0.66 + 0.047 * u),
-    )
+    .set(home * (-1.01 + 0.055 * f), -0.117 + 0.067 * s + 0.095 * sw * undulate, home * (0.66 + 0.047 * u))
     .add(S.hero)
   const angle = 1.407 - S.pitch + 0.094 * undulate - 0.061 * min(1, S.speed)
   const pose = qA.setFromEuler(euler.set(-0.12 + 0.047 * s, 0.8 + 0.19 * u, -0.46 + 0.125 * f, 'ZXY'))
@@ -599,12 +435,7 @@ export function animateGirl(t, dt) {
     0.17 * cos(phase - 1.28) * crawlMix * sw,
     0.043 * sin(phase) * sw,
   )
-  set(
-    5,
-    -0.042 + 0.049 * f - 0.102 * undulate * sw,
-    0.078 * u + 0.2 * roll * sw,
-    0.044 * s - 0.16 * S.bank,
-  )
+  set(5, -0.042 + 0.049 * f - 0.102 * undulate * sw, 0.078 * u + 0.2 * roll * sw, 0.044 * s - 0.16 * S.bank)
   set(6, -0.062 + 0.042 * s - 0.064 * undulate * sw, 0.07 * f + 0.19 * roll * sw, 0.039 * tide)
   set(7, -0.104 - sw * 0.33, -0.13 * home + 0.071 * f, 0.078 * home - 0.039 * roll)
   set(
@@ -642,12 +473,7 @@ export function animateGirl(t, dt) {
       sign * (0.022 + 0.082 * out * sw),
       sign * mix(0.093 + 0.086 * cos(side), open, sw),
     )
-    set(
-      hip + 1,
-      mix(0.57 + 0.316 * cos(side), bend, sw),
-      sign * 0.009,
-      sign * (0.009 + 0.061 * out) * sw,
-    )
+    set(hip + 1, mix(0.57 + 0.316 * cos(side), bend, sw), sign * 0.009, sign * (0.009 + 0.061 * out) * sw)
     foot(rig, meta, hip, sign, toes, out, flutter, side)
   }
   let blink = exp(-pow(((t % 5.9) - 3.85) / 0.099, 2)) + exp(-pow(((t % 14.3) - 6.16) / 0.106, 2))
@@ -716,11 +542,10 @@ function makeVeil() {
         let target = root
           .clone()
           .addScaledVector(
-            V(
-              -1.52 - 0.38 * sign,
-              -0.77 + 0.37 * sign + 0.23 * sin(phase),
-              -0.91 + 0.16 * cos(phase),
-            ).lerp(train, S.blend),
+            V(-1.52 - 0.38 * sign, -0.77 + 0.37 * sign + 0.23 * sin(phase), -0.91 + 0.16 * cos(phase)).lerp(
+              train,
+              S.blend,
+            ),
             a,
           )
         if (!panel.ready) row.p.copy(target)

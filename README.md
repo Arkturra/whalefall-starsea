@@ -8,7 +8,9 @@
 
 ## 开始巡游
 
-首次进入时自动横幅跟游。轻触画面唤醒声音。点击巨鲸聆听鲸歌，在画面空白处轻点可召来银鱼。手机横放视野更宽，长按水面后滑动可引导游动，双指捏合可缩放。
+首次进入时自动横幅跟游。轻触画面唤醒声音。点击巨鲸聆听鲸歌，在画面空白处轻点可召来银鱼。
+
+在画面任意位置长按即可直游。按住后左右滑动改变航向，上下滑动控制浮潜。手指停住时沿选定方向继续游，松手后滑行减速。直接拖动可环视，双指捏合可缩放。
 
 所有设备使用高清模型与贴图。角色边缘在最终合成时进行方向抗锯齿，界面保持原生分辨率。点右上角问号打开探索指南，可显示实时帧率。手机请优先使用横屏。
 
@@ -49,7 +51,8 @@ npm start
 | --- | --- |
 | [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js) | 启动检测、故障恢复、下载、解压、贴图解码 |
 | [src/core.js](src/core.js)、[src/main.js](src/main.js) | 水体与星海着色器、辉光、镜头、手势和自适应分辨率 |
-| [src/girl.js](src/girl.js)、[src/articulation.js](src/articulation.js)、[src/current.js](src/current.js) | 游泳、关节、骨骼蒙皮与水下布料解算 |
+| [src/girl.js](src/girl.js)、[src/stroke.js](src/stroke.js)、[src/articulation.js](src/articulation.js)、[src/current.js](src/current.js) | 游泳、腕掌联动、关节、骨骼蒙皮与水下布料解算 |
+| [src/steering.js](src/steering.js) | 区分环视和长按，按滑动距离设定航向与高度 |
 | [src/whale.js](src/whale.js)、[src/life.js](src/life.js)、[src/wildlife.js](src/wildlife.js)、[src/biomes.js](src/biomes.js) | 巨鲸、鱼群与海域生成、视锥剔除 |
 | [src/audio.js](src/audio.js)、[src/song.js](src/song.js)、[tools/sound.cjs](tools/sound.cjs) | 构建时预生成三段鲸歌和可循环的深海白噪，播放时按设备采样率解码与交叉淡化 |
 | [src](src) 中的 HTML、CSS 和 ui.js | 导航、画廊与探索指南 |
