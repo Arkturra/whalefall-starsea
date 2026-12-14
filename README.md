@@ -52,12 +52,19 @@ npm start
 | [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js) | 启动检测、故障恢复、下载、解压、贴图解码 |
 | [src/core.js](src/core.js)、[src/main.js](src/main.js) | 水体与星海着色器、辉光、镜头、手势和自适应分辨率 |
 | [src/girl.js](src/girl.js)、[src/stroke.js](src/stroke.js)、[src/articulation.js](src/articulation.js)、[src/current.js](src/current.js) | 游泳、腕掌联动、关节、骨骼蒙皮与水下布料解算 |
+| [src/lining.js](src/lining.js) | 深蓝内裙、鲸尾刺绣和随双腿运动的回折下摆 |
 | [src/steering.js](src/steering.js) | 区分环视和长按，按滑动距离设定航向与高度 |
 | [src/whale.js](src/whale.js)、[src/life.js](src/life.js)、[src/wildlife.js](src/wildlife.js)、[src/biomes.js](src/biomes.js) | 巨鲸、鱼群与海域生成、视锥剔除 |
 | [src/audio.js](src/audio.js)、[src/song.js](src/song.js)、[tools/sound.cjs](tools/sound.cjs) | 构建时预生成三段鲸歌和可循环的深海白噪，播放时按设备采样率解码与交叉淡化 |
 | [src](src) 中的 HTML、CSS 和 ui.js | 导航、画廊与探索指南 |
 | [assets](assets) | 高清运行时模型、音轨和画廊图片。模型含 688 根骨骼、四组表情、蒙皮和十张 WebP 贴图 |
 | [tools](tools) | PMX 读取、纹理转换、音频生成、打包、静态服务与测试 |
+
+### 服装与跟随镜头
+
+深蓝安全裤沿用角色原有的蒙皮权重。不透明内裙独立生成，按每帧的腿部位置和外裙轮廓调整，内外两层使用不同的波动节奏。所有服装调整都在运行时完成，原始模型和贴图保持不变。
+
+按 V 或在镜头菜单中选择背后追踪，可从后上方跟游。横向环视转到角色身后时，镜头会轻轻抬高。主动上下拖动可以调整俯仰角。
 
 ### 角色来源与使用
 

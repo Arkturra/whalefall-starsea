@@ -1,4 +1,5 @@
 import { fitRig, foot, makeTail } from './articulation.js'
+import { createLining, liningVS, liningFS } from './lining.js'
 import { createStroke } from './stroke.js'
 import { clothSolver, currentSolver } from './current.js'
 import {
@@ -68,6 +69,12 @@ void main(){
  st=uv;rest=position;
  ear=dot(skinWeight,step(vec4(403.5),skinIndex)*step(skinIndex,vec4(409.5)));
  vec3 transformed=position+wink*mood.x+happy*mood.y+smile*mood.z+talk*mood.w;
+ // A contiguous set of fitted swim shorts shares the skin and stocking
+ // topology. Both layers follow their original thigh and pelvis weights.
+ if((kind==5.||kind==14.)&&abs(rest.x)<2.1&&rest.y>7.88&&rest.y<13.23){
+  float cuff=.026*curve(.20,.02,abs(rest.y-8.12));
+  transformed+=normal*(.018+cuff)*curve(7.88,8.1,rest.y)*curve(13.23,12.94,rest.y);
+ }
  vec3 objectNormal=normal;
  #include <skinbase_vertex>
  #include <skinnormal_vertex>
@@ -165,7 +172,7 @@ void main(){
   // their order when the moving shin presses multiple layers outward.
   bool lining=uv.y>.52&&(uv.x>.62||uv.y>.9);
   float shell=kind==4.?.065:(lining?0.:.037);
-  float contact=lim+mix(.129,.088,curve(.19,.84,depth))+shell;
+  float contact=lim+mix(.165,.116,curve(.02,.67,depth))+shell;
   float clearance=contact-length(r);
   float push=.5*(clearance+sqrt(clearance*clearance+.00036));
   float hem=kind==13.?curve(7.4,4.9,rest.y):0.;
@@ -228,11 +235,23 @@ void main(){
  }
  if(kind==17.)c+=bio*.17*al.b*al.b;
  c*=mix(.85,.95,max(eye,face));
+ // Light falls off on the part of the tights sheltered by the hem.
+ if((kind==5.||kind==14.)&&abs(rest.x)<2.1&&rest.y<8.15){
+   c*=mix(vec3(1.),vec3(.32,.41,.57),curve(4.65,7.63,rest.y));
+ }
+ // Shade the continuous fitted garment independently of the original
+ // atlas islands. Its low-contrast woven trim remains opaque at night.
+ if((kind==5.||kind==14.)&&abs(rest.x)<2.1&&rest.y>8.04&&rest.y<13.21){
+   float cuff=curve(8.29,8.12,rest.y);
+   float stitch=curve(.043,.012,abs(rest.y-8.16));
+   c=mix(vec3(.07,.123,.23),vec3(.11,.184,.29),cuff)*(.76+.25*k);
+   c+=vec3(.031,.063,.084)*stitch+vec3(.009,.015,.026)*rim;
+ }
  gl_FragColor=vec4(fogSea(c,pt,distance(cameraPosition,pt)-6.),1.);
 }`
 export const doll = new T.Group()
 world.add(doll)
-let rig, meta, strokeArm, body, veil, dress, flow, water, tailPose
+let rig, meta, strokeArm, body, veil, dress, lining, flow, water, tailPose
 const mood = new T.Vector4(),
   dynamics = []
 const unpack = (cls, s) => {
@@ -311,7 +330,12 @@ export function load({ geo: a, textures }) {
   veil = makeVeil()
   strokeArm = createStroke(rig, meta, S)
   dress = clothSolver(rig, meta)
-  flow = currentSolver(doll)
+  lining = createLining(meta)
+  const liningMesh = mesh(lining.geometry, shader(liningVS, liningFS, { side: T.DoubleSide }), rig[4])
+  liningMesh.name = 'Starsea lining'
+  liningMesh.position.fromArray(meta[4].pos).negate()
+  liningMesh.frustumCulled = false
+  flow = currentSolver(doll, S)
   tailPose = makeTail(rig, meta)
 }
 const set = (i, x, y, z) => rig[i].rotation.set(x, y, z, 'XYZ')
@@ -368,7 +392,8 @@ function drift(t, dt) {
     }
     set(i, o.x, o.y, o.z)
   }
-  const cloth = dress(t, dt, water)
+  const { cloth, legs } = dress(t, dt, water)
+  lining.update(t, water, cloth, legs)
   tailPose(t, dt, water, cloth)
 }
 function sample(track, cycle, j) {

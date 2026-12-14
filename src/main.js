@@ -564,17 +564,26 @@ function camera(t, dt) {
     .addScaledVector(S.right, -0.37 * nav)
   target.y += 0.21 * nav
   if (S.view === 4) {
-    a = angle - headingCam + 0.225
-    p = tilt + 0.46 - 0.23 * S.pitch
-    radius = 6.74 * max(1, pow(0.98 / S.aspect, 0.58))
-    target.copy(S.hero).addScaledVector(S.forward, 0.94)
-    target.y += -0.052 + 0.74 * S.pitch
+    a = angle - headingCam + 0.317
+    p = tilt + 0.543 - 0.152 * S.pitch
+    radius = 6.91 * max(1, pow(0.98 / S.aspect, 0.58))
+    target.copy(S.hero).addScaledVector(S.forward, 0.8)
+    target.y += -0.024 + 0.74 * S.pitch
   }
   if (S.view === 3) {
     radius = (10.52 + 0.49 * sin(t * 0.22)) * fit
     target.copy(S.hero).addScaledVector(S.right, -0.94).addScaledVector(S.forward, 1.18)
     a += 0.22 * sin(0.16 * t) - 0.33 * nav
     p += 0.217
+  }
+  // Raise the level orbit smoothly as it crosses the trailing axis.
+  // Fade out toward the low angle only. Fading out on an upward drag
+  // would make the camera drop while the user is trying to lift it.
+  if (S.view === 0 || S.view === 3) {
+    const behind = ease((cos(a + headingCam) - 0.46) / 0.54)
+    const assist = behind * nav * S.swim * ease((tilt + 0.22) / 0.22)
+    p += assist * (S.view === 3 ? 0.3 : 0.552)
+    target.y += 0.08 * assist
   }
   if (S.view === 2) {
     target.copy(S.eye).addScaledVector(S.forward, -0.123 * nav)

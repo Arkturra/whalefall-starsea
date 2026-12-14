@@ -11,6 +11,82 @@ const web = read('index.html')
 const files = ['assets/asset.json']
 const model = (f) => JSON.parse(gunzipSync(Buffer.from(JSON.parse(read(f)).data, 'base64')))
 const [full] = files.map(model)
+test('lining stays closed and clear of both legs during wide kicks and turns', async () => {
+  const { T, V } = await import('../src/math.js')
+  const { clothSolver } = await import('../src/current.js')
+  const { createLining, rows, hemRow, sectors, clearance } = await import('../src/lining.js')
+  const rig = full.bones.map(({ pos, parent }) => {
+    const b = new T.Bone()
+    b.position.fromArray(pos)
+    if (parent >= 0) b.position.sub(V(...full.bones[parent].pos))
+    return b
+  })
+  const solve = clothSolver(rig, full.bones),
+    lining = createLining(full.bones)
+  const { position: p } = lining.geometry.attributes,
+    stride = sectors + 1
+  const at = (i) => V().fromBufferAttribute(p, i)
+  const centerZ = full.bones[67].pos[2]
+  const heights = []
+  for (let i = 0; i < 108; i++) {
+    const t = i / 18,
+      beat = t * 3.8,
+      kick = (1 - Math.cos(beat)) * 0.5
+    for (const index of [67, 76]) {
+      const side = index === 67 ? 1 : -1
+      rig[index].rotation.set(
+        i < 54 ? -0.39 * kick : 0.23 * side * Math.sin(beat * 2) - 0.06,
+        0.1 * side * kick,
+        side * (0.06 + 0.2 * kick),
+      )
+      rig[index + 1].rotation.x = i < 54 ? 0.09 + 0.96 * kick : 0.31 + 0.24 * side * Math.sin(beat * 2 - 1)
+    }
+    const wake = {
+      lift: 0.59 * Math.cos(t),
+      drift: 1.18 * Math.sin(t * 2),
+      fast: i < 54 ? 0.51 : 1,
+      drag: 1.7 * t,
+    }
+    const { cloth, legs } = solve(t, 1 / 18, wake)
+    lining.update(t, wake, cloth, legs)
+    assert.ok(p.array.every(Number.isFinite))
+    for (let row = 0; row <= rows; row++) {
+      const start = row * stride
+      assert.ok(at(start).equals(at(start + sectors)), 'open seam')
+      if (row < 3) continue
+      for (let col = 0; col < sectors; col++) {
+        const a = at(start + col)
+        const r = Math.hypot(a.x, a.z - centerZ),
+          nx = a.x / r,
+          nz = (a.z - centerZ) / r
+        assert.ok(r >= 1.039, 'collapsed inner ring')
+        assert.ok(
+          a.x * nx + a.z * nz >= clearance(legs, a.y, nx, nz) - 0.001,
+          'inner ring inside leg envelope at frame ' + i + ', row ' + row + ', sector ' + col,
+        )
+      }
+    }
+    for (let panel = 0; panel < 16; panel++)
+      for (let j = 1; j < 14; j++)
+        assert.ok(cloth(panel, j - 1).y - cloth(panel, j).y >= 0.199, 'inverted outer skirt')
+    heights.push(at(hemRow * stride).y)
+  }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.22, 'hem should move')
+  // Weld the UV seam for topology checks. Only the waist and two
+  // fitted leg openings may be boundary edges.
+  const welded = (i) => (i < stride * (rows + 1) && i % stride === sectors ? i - sectors : i)
+  const counts = new Map(),
+    idx = lining.geometry.index.array
+  for (let i = 0; i < idx.length; i += 3)
+    for (let j = 0; j < 3; j++) {
+      const a = welded(idx[i + j]),
+        b = welded(idx[i + ((j + 1) % 3)])
+      const key = Math.min(a, b) * p.count + Math.max(a, b)
+      counts.set(key, (counts.get(key) || 0) + 1)
+    }
+  assert.ok([...counts.values()].every((n) => n === 1 || n === 2))
+  assert.equal([...counts.values()].filter((n) => n === 1).length, sectors + 2 * (sectors / 2 + 16))
+})
 test('a stationary touch keeps the current course, even near either edge', async () => {
   const { beginPress, advancePress, movePress, pressCourse } = await import('../src/steering.js')
   const state = { heading: 1.83, height: 0.24 }
