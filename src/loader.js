@@ -1,5 +1,5 @@
 import { expand, decompress } from './compact.js'
-import { readCompact, readParts, readFull } from './model.js'
+import { readCompact, readParts, readFull, modelRoutes } from './model.js'
 const boot = window.dive
 const atStage = (text, n) =>
   new Promise((resolve) => {
@@ -27,16 +27,17 @@ async function fetchAsset() {
   const delayed = new Promise((resolve) => {
     startBackup = resolve
   })
+  const routes = modelRoutes(__COMPACT__, location.hostname)
   function restartTimer() {
     clearTimeout(timer)
-    timer = setTimeout(startBackup, 3800)
+    timer = setTimeout(startBackup, routes.length > 1 ? 8500 : 3800)
   }
   async function primary() {
     restartTimer()
     try {
-      const bytes = await readCompact(__COMPACT__, session.signal, (p) => {
+      const bytes = await readCompact(__COMPACT__, routes, session.signal, (p, alternate) => {
         restartTimer()
-        show(p)
+        show(p, alternate ? '正在通过备用线路载入' : '正在载入鲸鱼女孩')
       })
       clearTimeout(timer)
       return await expand(bytes)

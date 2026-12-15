@@ -48,7 +48,11 @@ async function build() {
   const app = bundle('main.js', {
     __TRACKS__: JSON.stringify(urls),
     __AUDIO_WORKER__: JSON.stringify(bundle('sound-worker.js')),
-    __COMPACT__: JSON.stringify({ url: './' + file, hash, size: model.length }),
+    __COMPACT__: JSON.stringify({
+      url: './' + file,
+      hash: createHash('sha256').update(model).digest('hex'),
+      size: model.length,
+    }),
     __MODEL_PARTS__: JSON.stringify(parts),
     __LARGE_BYTES__: String(Buffer.byteLength(full)),
   }).replaceAll('__FULL__', tag(full))
@@ -107,11 +111,10 @@ async function build() {
   console.log(
     'Web',
     Buffer.byteLength(web),
-    'bytes. Packed model',
-    packed.length,
-    'bytes in',
+    'bytes. Lossless model',
+    model.length,
+    'bytes. Backup parts:',
     parts.length,
-    'parts.',
   )
   if (process.argv.includes('--offline')) {
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true })

@@ -183,6 +183,42 @@ test('single-download model preserves all original attributes, bones and texture
   )
   await assert.rejects(expand(packed.subarray(0, packed.length - 1)), /DATA/)
 })
+test('slow transfers race verified mirrors, fast loads use only the original, and losers stop', async (t) => {
+  const { readCompact, modelRoutes } = await import('../src/model.js')
+  const [url] = web.match(/\.\/assets\/whale-[0-9a-f]{12}\.bin/)
+  const packed = fs.readFileSync(path.join(__dirname, '..', url))
+  const asset = { url, size: packed.length, hash: createHash('sha256').update(packed).digest('hex') }
+  const routes = modelRoutes(asset, 'arkturra.github.io')
+  assert.equal(routes.length, 3)
+  assert.deepEqual(modelRoutes(asset, 'self.hosted'), [url])
+  const started = []
+  let cancelled = false
+  const session = new AbortController()
+  t.mock.method(globalThis, 'fetch', async (path, options) => {
+    started.push(path)
+    if (started.length === 1) {
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(packed.subarray(0, 3000))
+            options.signal.addEventListener('abort', () => {
+              cancelled = true
+              controller.error(Error('cancelled'))
+            })
+          },
+        }),
+      )
+    }
+    assert.equal(options.referrerPolicy, 'no-referrer')
+    if (path === routes[1]) return new Response(Buffer.alloc(asset.size))
+    return new Response(packed)
+  })
+  assert.ok(packed.equals(await readCompact(asset, routes, session.signal, () => {}, 25)))
+  assert.ok(cancelled)
+  assert.deepEqual(started, routes)
+  assert.ok(packed.equals(await readCompact(asset, routes, session.signal, () => {})))
+  assert.deepEqual(started, [...routes, url])
+})
 test('the deployed chunks reconstruct the full model exactly, including all textures', () => {
   const assets = path.join(__dirname, '..', 'assets')
   const parts = fs
