@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto')
 const { gzipSync } = require('fflate')
 const esbuild = require('esbuild')
 const renderAudio = require('./sound.cjs')
+const compact = require('./compact.cjs')
 const root = path.resolve(__dirname, '..')
 const source = (f) => fs.readFileSync(path.join(root, f), 'utf8')
 const tag = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12)
@@ -22,6 +23,10 @@ const bundle = (entry, define = {}) =>
 const script = (js) => js.replace(/<\/script/gi, '<\\/script')
 async function build() {
   const full = source('assets/asset.json')
+  const model = compact(JSON.parse(full))
+  const hash = tag(model)
+  const file = 'assets/whale-' + hash + '.bin'
+  fs.writeFileSync(path.join(root, file), model)
   // Preserve the original JSON as a second, independently loadable route.
   // Fixed mtime keeps every part and its cache key stable across builds.
   const packed = gzipSync(Buffer.from(full), { level: 1, mtime: 0 })
@@ -42,6 +47,8 @@ async function build() {
   }
   const app = bundle('main.js', {
     __TRACKS__: JSON.stringify(urls),
+    __AUDIO_WORKER__: JSON.stringify(bundle('sound-worker.js')),
+    __COMPACT__: JSON.stringify({ url: './' + file, hash, size: model.length }),
     __MODEL_PARTS__: JSON.stringify(parts),
     __LARGE_BYTES__: String(Buffer.byteLength(full)),
   }).replaceAll('__FULL__', tag(full))
@@ -89,7 +96,10 @@ async function build() {
       .replace('/*BOOT*/', () => script(boot))
       .replace('<!--DATA-->', () => data)
       .replace('/*APP*/', () => script(app))
-      .replace('<!--SHARE-->', () => share)
+      .replace(
+        '<!--SHARE-->',
+        () => share + (offline ? '' : '\n<link rel="preload" as="fetch" crossorigin href="./' + file + '">'),
+      )
       .replace('<!--LICENSE-->', () => license)
   }
   const web = page(false)

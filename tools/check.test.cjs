@@ -163,6 +163,26 @@ test('the bubble hand gathers, opens on release and follows simulation time', as
   }
   assert.ok(gathered > 0.48 && bend() < 0.09)
 })
+test('single-download model preserves all original attributes, bones and texture bytes', async () => {
+  const { expand } = await import('../src/compact.js')
+  const compact = require('./compact.cjs')
+  const asset = JSON.parse(read(files[0]))
+  const packed = compact(asset)
+  const hash = createHash('sha256').update(packed).digest('hex').slice(0, 12)
+  const url = 'assets/whale-' + hash + '.bin'
+  assert.ok(web.includes(url))
+  assert.ok(packed.equals(fs.readFileSync(path.join(__dirname, '..', url))))
+  assert.ok(packed.length < 3000000)
+  const { geo, images } = await expand(packed)
+  for (const k of ['pos', 'norm', 'uv', 'ind', 'w', 'ix'])
+    assert.ok(Buffer.from(geo[k].buffer).equals(Buffer.from(full[k], 'base64')), k)
+  for (const k of ['mats', 'bones', 'morph']) assert.deepEqual(geo[k], full[k])
+  assert.equal(images.length, asset.images.length)
+  images.forEach((bytes, i) =>
+    assert.ok(Buffer.from(bytes).equals(Buffer.from(asset.images[i].split(',')[1], 'base64'))),
+  )
+  await assert.rejects(expand(packed.subarray(0, packed.length - 1)), /DATA/)
+})
 test('the deployed chunks reconstruct the full model exactly, including all textures', () => {
   const assets = path.join(__dirname, '..', 'assets')
   const parts = fs
@@ -291,10 +311,12 @@ for (const f of files)
     }
   })
 
-test('baked tracks are stereo PCM with headroom and matching loop pads', () => {
+test('worker output matches all offline WAVs with headroom and loop pads', async () => {
+  const { renderTrack } = await import('../src/track.js')
   for (const name of ['ocean', 'call0', 'call1', 'call2']) {
     const file = 'assets/' + name + '.wav'
     const wav = fs.readFileSync(path.join(__dirname, '..', file))
+    assert.ok(wav.equals(Buffer.from(renderTrack(name))))
     const rev = createHash('sha256').update(wav).digest('hex').slice(0, 12)
     assert.ok(web.includes(file + '?v=' + rev))
     assert.equal(wav.toString('ascii', 0, 4), 'RIFF')

@@ -149,12 +149,25 @@
   justify-content: center;
   align-items: center;
   position: absolute;
-  width: 100%;
+  inset-inline: 0;
+  margin: auto;
+  width: fit-content;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid #a8c7de4a;
+  background: #001c3270;
   bottom: max(5.5%, calc(14px + env(safe-area-inset-bottom)));
   font-size: clamp(12px, 1.5vh, 15px);
   letter-spacing: 0.17em;
   color: #a8c7de;
   gap: 0.8em;
+}
+.listen-note:hover, .listen-note:focus-visible {
+  color: var(--star);
+  border-color: var(--star);
+}
+#veil.out .listen-note {
+  pointer-events: none;
 }
 .listen-note svg {
   width: 1.35em;

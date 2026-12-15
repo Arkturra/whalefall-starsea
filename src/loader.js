@@ -1,5 +1,5 @@
-import { gunzipSync, strFromU8 } from 'fflate'
-import { readParts, readFull } from './model.js'
+import { expand, decompress } from './compact.js'
+import { readCompact, readParts, readFull } from './model.js'
 const boot = window.dive
 const atStage = (text, n) =>
   new Promise((resolve) => {
@@ -17,32 +17,71 @@ async function fetchAsset() {
   const session = new AbortController()
   const stop = () => session.abort()
   document.addEventListener('stoptide', stop)
-  let shown = 20
-  try {
+  let shown = 20,
+    timer,
+    startBackup
+  function show(p, text = '正在载入鲸鱼女孩') {
+    shown = Math.max(shown, 20 + Math.floor(34 * p))
+    if (!session.signal.aborted) boot.stage(text, shown)
+  }
+  const delayed = new Promise((resolve) => {
+    startBackup = resolve
+  })
+  function restartTimer() {
+    clearTimeout(timer)
+    timer = setTimeout(startBackup, 3800)
+  }
+  async function primary() {
+    restartTimer()
     try {
-      const packed = await readParts(__MODEL_PARTS__, session.signal, (p, retry) => {
-        shown = 20 + Math.floor(p * 33)
-        boot.stage(retry ? '正在重连，保留已载入的部分' : '正在载入鲸鱼女孩', shown)
+      const bytes = await readCompact(__COMPACT__, session.signal, (p) => {
+        restartTimer()
+        show(p)
       })
+      clearTimeout(timer)
+      return await expand(bytes)
+    } catch (error) {
+      startBackup()
+      throw error
+    }
+  }
+  async function backup() {
+    await delayed
+    if (session.signal.aborted) throw Error('STOP')
+    show(0, '正在切换备用模型文件')
+    // The previous release's URL may still be present in the browser cache.
+    try {
+      return await readFull(
+        './assets/asset.json?v=__FULL__',
+        __LARGE_BYTES__,
+        '__FULL__',
+        session.signal,
+        (p) => show(p, '正在载入完整模型'),
+      )
+    } catch {
+      if (session.signal.aborted) throw Error('STOP')
+    }
+    try {
+      const packed = await readParts(
+        __MODEL_PARTS__,
+        session.signal,
+        (p, retry) => show(p, retry ? '正在重连，保留已载入的部分' : '正在分段载入模型'),
+        6000,
+      )
       return await inflate(packed)
     } catch {
-      if (boot.stopped) return
+      if (session.signal.aborted) throw Error('STOP')
     }
-    // Old deployments may still be serving the original JSON alone.
-    boot.stage('正在切换备用模型文件', shown)
-    let failure = 'NET'
-    for (const path of ['./assets/asset.json?v=__FULL__', './assets/asset.json']) {
-      try {
-        return await readFull(path, __LARGE_BYTES__, '__FULL__', session.signal, (p) =>
-          boot.stage('正在载入完整模型', shown + Math.floor((55 - shown) * p)),
-        )
-      } catch (error) {
-        if (boot.stopped) return
-        if (error.message === 'DATA' || error instanceof SyntaxError) failure = 'DATA'
-      }
-    }
-    throw Error(failure)
+    return readFull('./assets/asset.json', __LARGE_BYTES__, '__FULL__', session.signal, (p) => show(p))
+  }
+  try {
+    return await Promise.any([primary(), backup()])
+  } catch (error) {
+    if (boot.stopped) return
+    throw Error(error.errors?.some((e) => e.message === 'DATA') ? 'DATA' : 'NET')
   } finally {
+    clearTimeout(timer)
+    stop()
     document.removeEventListener('stoptide', stop)
   }
 }
@@ -53,17 +92,18 @@ async function unzip(s) {
   return inflate(bytes)
 }
 async function inflate(bytes) {
-  if (typeof DecompressionStream === 'function') {
-    try {
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-      return await new Response(stream).json()
-    } catch {
-      /* Handle browsers with partial or disabled Streams support. */
-    }
-  }
-  return JSON.parse(strFromU8(gunzipSync(bytes)))
+  return JSON.parse(new TextDecoder().decode(await decompress(bytes)))
 }
-function image(src) {
+async function image(src) {
+  if (typeof src === 'string') return decodeImage(src)
+  const url = URL.createObjectURL(new Blob([src], { type: 'image/webp' }))
+  try {
+    return await decodeImage(url)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+function decodeImage(src) {
   return new Promise((resolve, reject) => {
     const im = new Image()
     const timer = setTimeout(() => reject(Error('IMAGE')), 18000)
@@ -83,11 +123,11 @@ export async function prepare() {
   await atStage('正在载入鲸鱼女孩', 20)
   const asset = await fetchAsset()
   if (boot.stopped) return
-  if (!asset?.data || !asset.images?.length) throw Error('DATA')
+  if ((!asset?.data && !asset?.geo) || !asset.images?.length) throw Error('DATA')
   await atStage('正在展开角色模型', 57)
   let geo
   try {
-    geo = await unzip(asset.data)
+    geo = asset.geo ?? (await unzip(asset.data))
   } catch {
     throw Error('DATA')
   }

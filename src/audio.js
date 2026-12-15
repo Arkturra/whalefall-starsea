@@ -22,6 +22,34 @@ let ctx,
   lastAnalysis = -1,
   level = 0
 
+// Network-independent playback. Each task transfers a finished buffer to
+// the main thread and exits. Restricted or slow workers fall back to PCM.
+function renderLocal(name) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(new Blob([__AUDIO_WORKER__], { type: 'text/javascript' }))
+    let worker, timer
+    function done(bytes) {
+      clearTimeout(timer)
+      worker?.terminate()
+      URL.revokeObjectURL(url)
+      if (bytes) resolve(bytes)
+      else reject(Error('Audio worker unavailable'))
+    }
+    try {
+      worker = new Worker(url)
+      worker.onmessage = (event) => done(event.data)
+      worker.onerror = (event) => {
+        event.preventDefault()
+        done()
+      }
+      timer = setTimeout(() => done(), 7000)
+      worker.postMessage(name)
+    } catch {
+      done()
+    }
+  })
+}
+
 export function locked() {
   return audible && ctx?.state !== 'running'
 }
@@ -62,6 +90,11 @@ async function pcm(name) {
     const bytes = new Uint8Array(raw.length)
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
     return bytes.buffer
+  }
+  try {
+    return await renderLocal(name)
+  } catch {
+    // The original pre-rendered WAVs are also available on static hosts.
   }
   const controller = new AbortController()
   const time = setTimeout(() => controller.abort(), 30000)
@@ -122,7 +155,8 @@ function prepare(name, retries = 1) {
 function start() {
   const Audio = window.AudioContext || window.webkitAudioContext
   try {
-    ctx = new Audio({ latencyHint: 'playback' })
+    ctx = window.dive.earlyAudio || new Audio({ latencyHint: 'playback' })
+    window.dive.earlyAudio = null
   } catch {
     ctx = new Audio()
   }
@@ -178,7 +212,7 @@ export function audio(on) {
     try {
       start()
     } catch {
-      ctx?.close?.()
+      ctx?.close?.().catch(() => {})
       ctx = null
       audible = false
       return

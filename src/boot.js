@@ -105,11 +105,10 @@
       reduced ? 0 : 800,
     )
   }
-  addEventListener('error', () => {
-    if (!dive.ready) fail('启动程序遇到问题，请刷新后重试', 'SCRIPT')
-  })
-  addEventListener('unhandledrejection', () => {
-    if (!dive.ready) fail('海域资源未能载入', 'LOAD')
+  // main().catch(problem) handles failures of our startup promise. Unrelated
+  // rejections (for instance an optional browser integration) must not cancel it.
+  addEventListener('error', (event) => {
+    if (!dive.ready && event.filename === location.href) fail('启动程序遇到问题，请刷新后重试', 'SCRIPT')
   })
   if (galleryOnly) {
     showGallery('三幅来自旅途中的海域实景。')
@@ -135,6 +134,16 @@
   if (!dive.gl) {
     showGallery('浏览器未能启动 WebGL 2。请检查图形加速并重启浏览器，再试 3D。')
     return
+  }
+  // Keep a tap on the loading screen even before the main script arrives.
+  byId('listen').onclick = () => {
+    if (dive.stopped || dive.earlyAudio) return
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext
+      dive.earlyAudio = new Audio()
+      dive.earlyAudio.resume().catch(() => {})
+      byId('listenText').textContent = '正在唤醒海声'
+    } catch {}
   }
   timeout = setTimeout(() => {
     if (dive.ready || dive.stopped) return

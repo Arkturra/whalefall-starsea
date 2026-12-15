@@ -32,7 +32,7 @@
 <button id="fullscreen" class="round" title="全屏 · F" aria-label="全屏" data-icon="full"></button>
 <button id="help" class="round" title="探索指南 · H" aria-label="探索指南" data-icon="help"></button>
 </nav>
-<button id="wake" class="glass" hidden>轻触画面，听见鲸歌</button>
+<button id="wake" class="glass" hidden>点击开启声音</button>
 <section id="mixer" aria-label="海底声景" class="glass" hidden>
 <div><strong>海底声景</strong><button id="mute">静音 · M</button></div>
 <label for="whales">鲸声 <output id="whalesNum">55%</output></label>
@@ -107,10 +107,10 @@
     </div>
     <noscript>请允许此网页运行 JavaScript 后重试。</noscript>
   </div>
-  <div class="listen-note">
+  <button type="button" class="listen-note" id="listen">
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2M6 12H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h1a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1Zm12 0h1a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-1a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/></svg>
-    戴上耳机，聆听鲸歌
-  </div>
+    <span id="listenText">轻触开启声音</span>
+  </button>
 </div>
 <script>/*BOOT*/</script>
 <!--DATA-->

@@ -112,6 +112,7 @@ function syncAudio() {
   b.classList.toggle('live', audible && !locked())
   b.innerHTML = svg(audible ? 'sound' : 'muted')
   $('#wake').hidden = !locked() || !$('#mixer').hidden
+  $('#listenText').textContent = locked() || !audible ? '轻触开启声音' : '声音已开启'
   $('#mute').textContent = audible ? '静音 · M' : '开启 · M'
 }
 function soundSetup() {
@@ -123,10 +124,10 @@ function soundSetup() {
     { once: true },
   )
   document.addEventListener('soundstate', syncAudio)
-  for (let event of ['pointerdown', 'pointerup', 'keydown', 'touchend'])
+  for (let event of ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click'])
     document.addEventListener(event, unlock, { capture: true, passive: true })
-  $('#wake').onclick = () => {
-    unlock()
+  $('#listen').onclick = $('#wake').onclick = () => {
+    audio(true)
     syncAudio()
   }
   $('#sound').onclick = () => panel($('#mixer').hidden)
@@ -283,7 +284,6 @@ function bind() {
   }
   $('#return').onclick = () => showHUD(false)
   $('#level').oninput = (e) => setDepth(+e.target.value)
-  soundSetup()
   $('#bubble').onclick = release
   $('#song').onclick = whaleSong
   $('#fullscreen').onclick = full
@@ -622,6 +622,7 @@ function save() {
 }
 async function main() {
   const boot = window.dive
+  soundSetup()
   const data = await prepare()
   if (boot.stopped) return
   load(data)

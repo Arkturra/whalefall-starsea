@@ -236,6 +236,7 @@ let rig, meta, strokeArm, body, veil, dress, flow, water, tailPose
 const mood = new T.Vector4(),
   dynamics = []
 const unpack = (cls, s) => {
+  if (s instanceof cls) return s
   let str = atob(s),
     ar = new Uint8Array(str.length)
   for (let j = 0; j < str.length; j++) ar[j] = str.charCodeAt(j)

@@ -8,7 +8,7 @@
 
 ## 开始巡游
 
-首次进入时自动横幅跟游。轻触画面唤醒声音。点击巨鲸聆听鲸歌，在画面空白处轻点可召来银鱼。
+首次进入时自动横幅跟游。声音默认开启。如果浏览器暂停自动播放，可在加载页点「轻触开启声音」，或进入后轻点画面。点击巨鲸聆听鲸歌，在画面空白处轻点可召来银鱼。
 
 在画面任意位置长按即可直游。按住后左右滑动改变航向，上下滑动控制浮潜。手指停住时沿选定方向继续游，松手后滑行减速。直接拖动可环视，双指捏合可缩放。
 
@@ -29,7 +29,7 @@
 
 ## 如果无法进入
 
-- 高清模型分段载入。若一段下载中断或校验失败，浏览器会保留已下载的部分，只重试出错的分段。若多次重试仍未成功，页面会自动切换到原始完整文件。慢速下载有进展时会继续等待。
+- 网页优先预载无损压缩的高清模型。若下载连续 3.8 秒没有进展，会同时尝试旧版完整文件，先成功的请求会取消另一条下载。另有分段下载作为备用，已经成功的分段不必重复下载。
 - 星光进度条显示角色下载、贴图解码和场景绘制的进度。首帧就绪后自动进入海底。超过 12 秒可以继续等待、重试或先看画廊。
 - 3D 需要 WebGL 2。若进入画廊并看到图形支持提示，在 Edge 的设置中搜索“图形加速”，确认启用后重启浏览器。设备仍无法建立图形上下文时，可以浏览三幅实景。
 - NET 表示下载失败，DATA 表示资源读取或解压失败，IMAGE 表示贴图解码超时或失败。GPU 表示图形连接中断，SHADER 表示光影编译失败。遇到问题时请记录浏览器版本、提示文字及错误码。
@@ -52,15 +52,15 @@ npm start
 
 | 路径 | 内容 |
 | --- | --- |
-| [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js)、[src/model.js](src/model.js)、[src/overture.css](src/overture.css) | 加载页、启动检测、分段下载与校验、故障恢复、解压、贴图解码 |
+| [src/boot.js](src/boot.js)、[src/loader.js](src/loader.js)、[src/model.js](src/model.js)、[src/compact.js](src/compact.js)、[src/overture.css](src/overture.css) | 加载页、启动检测、模型下载与校验、故障恢复、解压、贴图解码 |
 | [src/core.js](src/core.js)、[src/main.js](src/main.js) | 水体与星海着色器、辉光、镜头、手势和自适应分辨率 |
 | [src/girl.js](src/girl.js)、[src/stroke.js](src/stroke.js)、[src/articulation.js](src/articulation.js)、[src/current.js](src/current.js) | 游泳、关节、骨骼蒙皮与水下布料解算 |
 | [src/hand.js](src/hand.js) | 手腕、掌弓、十指关节与释放气泡、回应鲸歌的手势 |
 | [src/steering.js](src/steering.js) | 区分环视和长按，按滑动距离设定航向与高度 |
 | [src/whale.js](src/whale.js)、[src/life.js](src/life.js)、[src/wildlife.js](src/wildlife.js)、[src/biomes.js](src/biomes.js) | 巨鲸、鱼群与海域生成、视锥剔除 |
-| [src/audio.js](src/audio.js)、[src/song.js](src/song.js)、[tools/sound.cjs](tools/sound.cjs) | 构建时预生成三段鲸歌和可循环的深海白噪，播放时按设备采样率解码与交叉淡化 |
+| [src/audio.js](src/audio.js)、[src/song.js](src/song.js)、[src/track.js](src/track.js)、[src/sound-worker.js](src/sound-worker.js) | 浏览器在后台生成深海白噪和三段鲸歌，按设备采样率解码。后台生成不可用时改用预先制作的同一套 WAV 音轨 |
 | [src](src) 中的 HTML、CSS 和 ui.js | 导航、画廊与探索指南 |
-| [assets](assets) | 高清运行时模型、音轨和画廊图片。构建时从 `asset.json` 生成 `model-*.bin` 分段，部署时需要同时保留完整文件和所有分段 |
+| [assets](assets) | 高清模型、音轨和画廊图片。构建时从 `asset.json` 生成 `whale-*.bin` 无损模型和 `model-*.bin` 备用分段，部署时保留整个目录 |
 | [tools](tools) | PMX 读取、纹理转换、音频生成、打包、静态服务与测试 |
 
 ### 角色来源与使用

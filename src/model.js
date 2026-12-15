@@ -1,6 +1,6 @@
 // Model files are immutable at their versioned URLs. A retry skips the HTTP
 // cache so that a truncated response can never trap a visitor on reload.
-async function download(url, size, hash, fresh, signal, progress, idleMs) {
+async function download(url, size, hash, fresh, signal, progress, idleMs, cache = 'force-cache') {
   const request = new AbortController()
   const abort = () => request.abort()
   if (signal.aborted) throw Error('STOP')
@@ -9,7 +9,7 @@ async function download(url, size, hash, fresh, signal, progress, idleMs) {
   try {
     const response = await fetch(url, {
       signal: request.signal,
-      cache: fresh ? 'reload' : 'force-cache',
+      cache: fresh ? 'reload' : cache,
     })
     if (!response.ok) throw Error(response.status === 404 ? 'MISSING' : 'NET')
     let bytes
@@ -40,10 +40,12 @@ async function download(url, size, hash, fresh, signal, progress, idleMs) {
       if (tag !== hash) throw Error('DATA')
     }
     return bytes
+  } catch (error) {
+    request.abort()
+    throw error
   } finally {
     clearTimeout(timer)
     signal.removeEventListener('abort', abort)
-    request.abort()
   }
 }
 
@@ -94,6 +96,12 @@ export async function readParts(parts, signal, progress, idleMs = 12000) {
 }
 
 export async function readFull(url, size, hash, signal, progress) {
-  const bytes = await download(url, size, hash, true, signal, (n) => progress(n / size), 20000)
+  const bytes = await download(url, size, hash, false, signal, (n) => progress(n / size), 9000)
   return JSON.parse(new TextDecoder().decode(bytes))
+}
+
+// Only request a backup when the main connection goes quiet. A working slow
+// connection can keep going while the other route catches up.
+export function readCompact({ url, size, hash }, signal, progress) {
+  return download(url, size, hash, false, signal, (n) => progress(n / size), 11000, 'default')
 }

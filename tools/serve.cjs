@@ -14,7 +14,7 @@ const resources = {
   ...Object.fromEntries(
     fs
       .readdirSync(path.join(__dirname, '../assets'))
-      .filter((file) => /^model-\d+\.bin$/.test(file))
+      .filter((file) => /^(model-\d+|whale-[0-9a-f]{12})\.bin$/.test(file))
       .map((file) => ['assets/' + file, 'application/octet-stream']),
   ),
 }
