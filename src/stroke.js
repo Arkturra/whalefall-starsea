@@ -1,3 +1,4 @@
+import { createHand } from './hand.js'
 import { T, V, TAU, PI, sin, cos, sat, ease, mix, decay, min, max } from './math.js'
 
 // One row per 1/16 cycle, in degrees. Elevation, forward reach, upper arm
@@ -61,47 +62,6 @@ function motion(track, phase, c) {
 export function createStroke(rig, meta, S) {
   const euler = new T.Euler()
   const set = (i, x, y, z) => rig[i].rotation.set(x, y, z, 'XYZ')
-  // Independent knuckle timing. The palm cups during the catch and opens
-  // during recovery. The pinky trails the index finger by a fraction of a beat.
-  const knuckle = new T.Quaternion()
-  const fingerSpread = [0.074, 0.014, -0.034, -0.086]
-  const fingertipBias = [-0.065, -0.012, 0.024, 0.045]
-  function articulateHand(frame, wrist, sign, pressure, t, side, dt) {
-    const { palm, bendAxis, loads, angles } = frame
-    const sw = S.swim
-    const curl = angles[5],
-      deviation = angles[7]
-    // Each digit trails the wrist. Keep the fingers together against the
-    // water, then let them separate a little as the palm turns edge-on.
-    const open = sat(0.55 - 0.53 * pressure + 1.15 * deviation - 0.68 * curl)
-    for (let l = 0; l < 4; l++) {
-      const base = wrist + 4 + l * 3
-      const settle = decay(1 / (0.034 + l * 0.017), dt)
-      loads[l] += (pressure - loads[l]) * settle
-      const load = loads[l]
-      const wave =
-        0.029 * sin(t * 2.28 - l * 0.38 + sign) * (1 - 0.67 * sw) + 0.047 * (1 - sw) * sin(side - l * 0.3)
-      const scoop = sat(0.083 + 0.426 * load + 0.45 * curl + 0.036 * l + wave)
-      const tip = sat(scoop + 0.35 * (load - pressure))
-      const spread = sign * (fingertipBias[l] + fingerSpread[l] * open)
-      rig[base].quaternion
-        .setFromAxisAngle(bendAxis, -0.045 + 0.34 * scoop + 0.025 * l)
-        .premultiply(knuckle.setFromAxisAngle(palm, spread))
-      rig[base + 1].quaternion.setFromAxisAngle(bendAxis, 0.019 + (0.44 + 0.019 * l) * tip)
-      rig[base + 2].quaternion.setFromAxisAngle(bendAxis, 0.012 + 0.255 * tip)
-    }
-    const grip = sat(0.15 + 0.66 * loads[0] + 0.43 * curl - 0.12 * open)
-    // Adduct the thumb in the measured palm plane instead of rotating
-    // about the model's vertical axis, which can splay it during the glide.
-    rig[wrist + 1].quaternion
-      .setFromAxisAngle(palm, -sign * (0.375 + 0.22 * grip - 0.072 * open))
-      .premultiply(knuckle.setFromAxisAngle(bendAxis, 0.037 + 0.117 * grip))
-    rig[wrist + 2].quaternion
-      .setFromAxisAngle(palm, -sign * (0.059 + 0.125 * grip))
-      .premultiply(knuckle.setFromAxisAngle(bendAxis, 0.02 + 0.093 * grip))
-    rig[wrist + 3].quaternion.setFromAxisAngle(bendAxis, 0.025 + 0.19 * grip)
-  }
-
   const armFrames = []
   function armFrame(j) {
     const a = 13 + 27 * j,
@@ -128,9 +88,7 @@ export function createStroke(rig, meta, S) {
     const H = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(along, back, radial))
     return {
       angles: new Float64Array(8),
-      loads: new Float64Array(4),
-      palm: back.negate(),
-      bendAxis: radial.multiplyScalar(-s),
+      hand: createHand(rig, a + 10, s, along, back.negate()),
       ready: false,
       upper,
       lower,
@@ -189,9 +147,9 @@ export function createStroke(rig, meta, S) {
       const move = (desired - path[k]) * decay(1 / timeConstants[k], dt)
       path[k] = frame.ready ? path[k] + max(-limit, min(limit, move)) : desired
     }
-    if (!frame.ready) frame.loads.fill(path[6])
     frame.ready = true
     const [sweep, pitch, twist, flex, roll, curl, pressure, deviation] = path
+    const hand = frame.hand(S, t, dt, side, pressure)
     // The collarbone slides up and forward ahead of the hand. Compensate
     // in the shoulder so raising it doesn't pull the forearm across the face.
     const lead = mix(motion(breast, cycle + 0.014, 0), motion(crawl, alt + 0.014, 0), change)
@@ -211,17 +169,22 @@ export function createStroke(rig, meta, S) {
     turnQ.setFromAxisAngle(yAxis, -sign * flex)
     rig[elbow].quaternion.copy(U).multiply(turnQ).multiply(li)
     for (let i = 0; i < 4; i++)
-      rig[elbow + 1 + i].quaternion.setFromAxisAngle(lower, sign * roll * (i === 0 ? 1 : i * 0.25))
+      rig[elbow + 1 + i].quaternion.setFromAxisAngle(
+        lower,
+        sign * (roll + hand.roll) * (i === 0 ? 1 : i * 0.25),
+      )
     // Axial roll travels through the forearm twist bones. The carpus only
     // bends and deviates, with a little more compliance at low pressure.
     const relax = sw * (1 - pressure)
-    const drift = deviation - 0.031 * relax * S.bank
-    const bend = curl + 0.014 * relax * (1 - S.speed) * sin(t * 2.4 + j)
+    const drift = deviation + hand.drift - 0.031 * relax * S.bank
+    const bend = curl + hand.bend + 0.014 * relax * (1 - S.speed) * sin(t * 2.4 + j)
+    const wristScale = min(1, 0.286 / Math.max(0.001, Math.hypot(drift, bend)))
     rig[wrist].quaternion
       .copy(L)
-      .multiply(turnQ.setFromEuler(euler.set(0, -sign * drift, -sign * bend, 'ZYX')))
+      .multiply(
+        turnQ.setFromEuler(euler.set(0, -sign * drift * wristScale, -sign * bend * wristScale, 'ZYX')),
+      )
       .multiply(hi)
-    articulateHand(frame, wrist, sign, pressure, t, side, dt)
   }
   const yAxis = V(0, 1, 0)
   return strokeArm

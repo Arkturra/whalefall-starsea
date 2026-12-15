@@ -2,3 +2,4 @@
 *.jpg binary
 assets/*.json -text
 *.wav binary
+assets/*.bin binary

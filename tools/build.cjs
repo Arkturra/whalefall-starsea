@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
+const { gzipSync } = require('fflate')
 const esbuild = require('esbuild')
 const renderAudio = require('./sound.cjs')
 const root = path.resolve(__dirname, '..')
@@ -21,6 +22,17 @@ const bundle = (entry, define = {}) =>
 const script = (js) => js.replace(/<\/script/gi, '<\\/script')
 async function build() {
   const full = source('assets/asset.json')
+  // Preserve the original JSON as a second, independently loadable route.
+  // Fixed mtime keeps every part and its cache key stable across builds.
+  const packed = gzipSync(Buffer.from(full), { level: 1, mtime: 0 })
+  const parts = []
+  const size = 448 * 1024
+  for (let start = 0; start < packed.length; start += size) {
+    const bytes = packed.subarray(start, start + size)
+    const file = 'assets/model-' + String(parts.length).padStart(2, '0') + '.bin'
+    fs.writeFileSync(path.join(root, file), bytes)
+    parts.push({ url: './' + file, hash: tag(bytes), size: bytes.length })
+  }
   const tracks = await renderAudio()
   const urls = {}
   for (const [name, bytes] of Object.entries(tracks)) {
@@ -30,6 +42,7 @@ async function build() {
   }
   const app = bundle('main.js', {
     __TRACKS__: JSON.stringify(urls),
+    __MODEL_PARTS__: JSON.stringify(parts),
     __LARGE_BYTES__: String(Buffer.byteLength(full)),
   }).replaceAll('__FULL__', tag(full))
   const base = process.env.SITE_URL || 'https://arkturra.github.io/whalefall-starsea/'
@@ -55,9 +68,7 @@ async function build() {
   function page(offline) {
     const paths = ['cover.jpg', 'assets/kelp.jpg', 'assets/sunset.jpg']
     const photos = offline
-      ? paths.map(
-          (f) => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, f)).toString('base64'),
-        )
+      ? paths.map((f) => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, f)).toString('base64'))
       : paths
     const boot = bundle('boot.js', { __PHOTOS__: JSON.stringify(photos) })
     const css = source('src/ui.css') + '\n' + source('src/arrival.css') + '\n' + source('src/overture.css')
@@ -83,7 +94,15 @@ async function build() {
   }
   const web = page(false)
   fs.writeFileSync(path.join(root, 'index.html'), web)
-  console.log('Web', Buffer.byteLength(web), 'bytes. Model', Buffer.byteLength(full), 'bytes.')
+  console.log(
+    'Web',
+    Buffer.byteLength(web),
+    'bytes. Packed model',
+    packed.length,
+    'bytes in',
+    parts.length,
+    'parts.',
+  )
   if (process.argv.includes('--offline')) {
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true })
     fs.writeFileSync(path.join(root, 'dist/鲸落星海.html'), page(true))

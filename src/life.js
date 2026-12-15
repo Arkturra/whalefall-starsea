@@ -334,7 +334,7 @@ function plankton(t, dt) {
     a.v.x += dt * 0.43 * sin(t * 3 + a.seed)
     a.v.x *= Math.exp(-dt * 0.71)
     point(...a.p, a.r * ease(a.age * 4), 2, 0.15, 1.26 * ease(5.5 - a.age))
-    point(...a.p, a.r * 3.9, 4, 0, 0.34)
+    point(...a.p, a.r * 3.9, 4, 0, 0.34 * ease(a.age * 3) * ease(5.5 - a.age))
   }
   for (let { group, r, base, angle, seed } of medusas) {
     base.sub(S.delta)

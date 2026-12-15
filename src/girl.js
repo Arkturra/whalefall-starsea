@@ -487,8 +487,8 @@ export function animateGirl(t, dt) {
   rear.set(0, 0, -1).transformDirection(rig[4].matrixWorld)
   down.set(0, -1, 0).transformDirection(rig[4].matrixWorld)
   for (let j = 0; j < 2; j++) {
-    let b = rig[j ? 56 : 29]
-    b.localToWorld(S.hands[j].set((j ? -1 : 1) * 0.43, -0.46, 0))
+    // Local offset from the index DIP to the centre of its terminal pad.
+    S.hands[j].set(j ? -0.20 : 0.20, -0.19, 0.018).applyMatrix4(rig[j ? 56 : 29].matrixWorld)
     rig[j ? 78 : 69].getWorldPosition(S.feet[j])
   }
   rig[8].localToWorld(S.eye.set(0, 0.79, 0.67))

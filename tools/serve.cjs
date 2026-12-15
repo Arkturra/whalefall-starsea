@@ -11,6 +11,12 @@ const resources = {
     ['ocean', 'call0', 'call1', 'call2'].map((n) => ['assets/' + n + '.wav', 'audio/wav']),
   ),
   'assets/asset.json': 'application/json',
+  ...Object.fromEntries(
+    fs
+      .readdirSync(path.join(__dirname, '../assets'))
+      .filter((file) => /^model-\d+\.bin$/.test(file))
+      .map((file) => ['assets/' + file, 'application/octet-stream']),
+  ),
 }
 http
   .createServer((req, res) => {

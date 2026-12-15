@@ -1,4 +1,5 @@
 import { holdMs, beginPress, advancePress, movePress, pressCourse } from './steering.js'
+import { bubbleRelease } from './hand.js'
 import { prepare, atStage } from './loader.js'
 import {
   metrics,
@@ -161,8 +162,7 @@ function whaleSong() {
 }
 function release() {
   paused = false
-  bubbles(S.hand)
-  ripple(S.hand, 0.7)
+  if (S.time - S.bubbleAt >= 0.45) S.bubbleAt = S.time
 }
 function setDepth(v) {
   S.toDepth = (v - 3) / 117
@@ -198,7 +198,7 @@ function reset() {
   angle = tilt = 0
   dolly = 1
   S.intro = 0
-  S.swirlAt = -10
+  S.swirlAt = S.bubbleAt = -10
   view(0)
   S.spin = 0
   S.hero.setScalar(0)
@@ -467,7 +467,7 @@ function choose(i) {
     setCruise(true)
     S.pace = 2.86
     S.swim = 1
-    S.swirlAt = -10
+    S.swirlAt = S.bubbleAt = -10
     S.stir.setScalar(0)
     yaw = pitch = angle = tilt = 0
     zoom = dolly = 1
@@ -676,6 +676,7 @@ async function main() {
       last = now
       if (!ready) d = 0.016
       let dt = paused ? 0 : d
+      const previousTime = S.time
       S.time += dt
       S.depth = mix(S.depth, S.toDepth, decay(2, d))
       let t = S.time,
@@ -685,6 +686,11 @@ async function main() {
       updateWater(d)
       animateWhale(t, dt)
       animateGirl(t, dt)
+      const burst = S.bubbleAt + bubbleRelease
+      if (previousTime < burst && t >= burst) {
+        bubbles(S.hand)
+        ripple(S.hand, 0.7)
+      }
       camera(t, d)
       generate()
       wildlife(t, dt)
@@ -742,8 +748,8 @@ function problem(error) {
   console.error(error)
   const messages = {
     FILE: '请用本地服务器打开项目，或使用离线单文件',
-    NET: '未能下载模型，请检查网络后重试',
-    DATA: '模型解压失败，请重新载入',
+    NET: navigator.onLine === false ? '当前网络已断开，联网后请重新载入' : '模型下载中断，请切换网络后重试',
+    DATA: '模型数据不完整，请重新载入',
     IMAGE: '贴图读取失败，请重试或更新浏览器',
     GPU: '图形连接中断，请关闭其他 3D 页面后重试',
   }

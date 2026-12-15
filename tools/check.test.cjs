@@ -48,9 +48,7 @@ test('dragging before the hold threshold stays in camera orbit', async () => {
   advancePress(p, 2500, {}, 393)
   assert.equal(p.mode, 'orbit')
 })
-test('both palms roll with the stroke and keep the wrist close to forearm alignment', async () => {
-  const { createStroke } = await import('../src/stroke.js')
-  const { T, V } = await import('../src/math.js')
+function armRig(T, V) {
   const rig = full.bones.slice(0, 66).map(() => new T.Bone())
   rig.forEach((b, i) => {
     const { parent, pos } = full.bones[i]
@@ -60,6 +58,12 @@ test('both palms roll with the stroke and keep the wrist close to forearm alignm
       rig[parent].add(b)
     }
   })
+  return rig
+}
+test('both palms roll with the stroke and keep the wrist close to forearm alignment', async () => {
+  const { createStroke } = await import('../src/stroke.js')
+  const { T, V } = await import('../src/math.js')
+  const rig = armRig(T, V)
   const state = { speed: 0.82, swim: 1, pace: 2.85, nav: true, bank: 0 }
   const stroke = createStroke(rig, full.bones, state)
   const position = (i) => rig[i].getWorldPosition(V())
@@ -93,6 +97,142 @@ test('both palms roll with the stroke and keep the wrist close to forearm alignm
       assert.ok(at(127).angleTo(at(0)) < 0.2, 'smooth cycle seam')
     }
   }
+})
+test('both strokes articulate all thirty finger joints and cup each palm without drift', async () => {
+  const { createStroke } = await import('../src/stroke.js')
+  const { T, V } = await import('../src/math.js')
+  for (const cross of [0, 1]) {
+    const rig = armRig(T, V)
+    // At full speed the small independent wrist sway is zero.
+    const state = { speed: 1, swim: 1, pace: 3.56, nav: true, bank: 0, cross }
+    const stroke = createStroke(rig, full.bones, state)
+    const wrists = [23, 50]
+    const joints = wrists.flatMap((w) => rig.slice(w + 1, w + 16))
+    const excursion = joints.map(() => 0)
+    const arch = [0, 0]
+    const rest = wrists.map((w) => rig[w + 13].position.clone())
+    let initial
+    for (let tick = -120; tick <= 120; tick++) {
+      state.time = 8 + tick / 60
+      state.cycle = 4 + tick / 120
+      for (const [j, w] of wrists.entries()) {
+        stroke(j, state.time * 2.18 + Math.PI * j, state.time, 1 / 60, 0)
+        const pos = rig[w + 13].position
+        assert.ok(Math.abs(pos.length() - rest[j].length()) < 1e-6)
+        arch[j] = Math.max(arch[j], pos.distanceTo(rest[j]))
+      }
+      if (tick < 0) continue
+      if (!cross) {
+        // The wrist origins are slightly asymmetric in the PMX bind pose.
+        const relative = (w, i) => rig[w + i].getWorldPosition(V()).sub(rig[w].getWorldPosition(V()))
+        for (let i = 1; i <= 15; i++) {
+          const mirrored = relative(23, i).multiply(V(-1, 1, 1))
+          assert.ok(mirrored.distanceTo(relative(50, i)) < 0.001, 'mirrored breaststroke joint ' + i)
+        }
+      }
+      if (!tick) initial = joints.map((b) => b.quaternion.clone())
+      joints.forEach((b, i) => {
+        const difference = initial[i].angleTo(b.quaternion)
+        excursion[i] = Math.max(excursion[i], difference)
+        if (tick === 120) assert.ok(difference < 1e-4, 'finger pose repeats after one stroke')
+      })
+    }
+    assert.ok(arch.every((x) => x > 0.02))
+    excursion.forEach((angle, i) => assert.ok(angle > 0.05, 'finger joint ' + i + ' moves'))
+  }
+})
+test('the bubble hand gathers, opens on release and follows simulation time', async () => {
+  const { createStroke } = await import('../src/stroke.js')
+  const { bubbleRelease } = await import('../src/hand.js')
+  const { T, V } = await import('../src/math.js')
+  const rig = armRig(T, V)
+  const state = { speed: 0, swim: 0, pace: 0, nav: false, bank: 0, cycle: 0, cross: 0, bubbleAt: 10 }
+  const stroke = createStroke(rig, full.bones, state)
+  const bend = () => rig[28].quaternion.angleTo(new T.Quaternion())
+  let gathered
+  for (let tick = -60; tick <= 60; tick++) {
+    state.time = 10 + tick / 100
+    stroke(0, state.time * 2.18, state.time, 0.01, 1)
+    if (tick === 20) {
+      gathered = bend()
+      const pose = rig.slice(23, 39).map((b) => b.quaternion.clone())
+      stroke(0, state.time * 2.18, state.time, 0, 1)
+      pose.forEach((q, i) => assert.ok(q.angleTo(rig[23 + i].quaternion) < 1e-6))
+    }
+    if (tick === Math.round(100 * bubbleRelease)) assert.ok(bend() < gathered * 0.5)
+  }
+  assert.ok(gathered > 0.48 && bend() < 0.09)
+})
+test('the deployed chunks reconstruct the full model exactly, including all textures', () => {
+  const assets = path.join(__dirname, '..', 'assets')
+  const parts = fs
+    .readdirSync(assets)
+    .filter((f) => /^model-\d+\.bin$/.test(f))
+    .sort()
+  assert.ok(parts.length > 1)
+  const files = parts.map((name) => {
+    const bytes = fs.readFileSync(path.join(assets, name))
+    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+    assert.ok(bytes.length <= 448 * 1024)
+    assert.ok(web.includes('assets/' + name) && web.includes(hash))
+    return bytes
+  })
+  assert.ok(gunzipSync(Buffer.concat(files)).equals(fs.readFileSync(path.join(assets, 'asset.json'))))
+})
+test('only broken parts retry, progress never regresses, and hung requests time out', async (t) => {
+  const { readParts } = await import('../src/model.js')
+  const expected = Buffer.from('aabbccddeeff')
+  const parts = Array.from({ length: 6 }, (_, i) => ({
+    url: String(i),
+    size: 2,
+    hash: createHash('sha256')
+      .update(expected.subarray(2 * i, 2 * i + 2))
+      .digest('hex')
+      .slice(0, 12),
+  }))
+  const counts = parts.map(() => 0)
+  const progress = []
+  t.mock.method(globalThis, 'fetch', async (path, { signal }) => {
+    const index = Number(path[0])
+    if (++counts[index] === 1) {
+      if (index === 1) return new Response('b')
+      if (index === 2) return new Response('xx')
+      if (index === 3) return new Response('', { status: 503 })
+      if (index === 4)
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(Error('timeout'))))
+    }
+    return new Response(expected.subarray(2 * index, 2 * index + 2))
+  })
+  const bytes = await readParts(parts, new AbortController().signal, (n) => progress.push(n), 80)
+  assert.ok(expected.equals(bytes))
+  assert.deepEqual(counts, [1, 2, 2, 2, 2, 1])
+  assert.equal(progress.at(-1), 1)
+  assert.deepEqual(
+    progress,
+    [...progress].sort((a, b) => a - b),
+  )
+})
+test('switching to the gallery cancels the batch without starting another request', async (t) => {
+  const { readParts } = await import('../src/model.js')
+  const session = new AbortController()
+  let pending = 0
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (_, { signal }) =>
+      new Promise((_, reject) => {
+        pending++
+        signal.addEventListener('abort', () => {
+          pending--
+          reject(Error('cancelled'))
+        })
+      }),
+  )
+  const task = readParts(Array(10).fill({ url: 'part', size: 4, hash: 'abcd' }), session.signal, () => {})
+  assert.equal(pending, 3)
+  session.abort()
+  await assert.rejects(task, /cancelled/)
+  assert.equal(pending, 0)
 })
 test('web entry is self-contained except for same-origin model, images and audio', () => {
   assert.ok(Buffer.byteLength(web) < 1100000)

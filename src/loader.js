@@ -1,45 +1,58 @@
 import { gunzipSync, strFromU8 } from 'fflate'
+import { readParts, readFull } from './model.js'
 const boot = window.dive
 const atStage = (text, n) =>
   new Promise((resolve) => {
     boot.stage(text, n)
     requestAnimationFrame(() => setTimeout(resolve, 0))
   })
-function fetchAsset() {
+async function fetchAsset() {
   const embedded = document.getElementById('model')
   if (embedded) {
     const contents = JSON.parse(embedded.textContent)
-    document.getElementById('model')?.remove()
-    return Promise.resolve(contents)
+    embedded.remove()
+    return contents
   }
   if (location.protocol === 'file:') throw Error('FILE')
-  return new Promise((resolve, reject) => {
-    const x = new XMLHttpRequest()
-    x.open('GET', './assets/asset.json?v=__FULL__')
-    x.timeout = 45000
-    x.onprogress = (e) => {
-      const length = e.lengthComputable ? e.total : __LARGE_BYTES__
-      const pct = Math.min(1, e.loaded / length)
-      boot.stage('正在载入鲸鱼女孩', 20 + Math.round(pct * 34))
+  const session = new AbortController()
+  const stop = () => session.abort()
+  document.addEventListener('stoptide', stop)
+  let shown = 20
+  try {
+    try {
+      const packed = await readParts(__MODEL_PARTS__, session.signal, (p, retry) => {
+        shown = 20 + Math.floor(p * 33)
+        boot.stage(retry ? '正在重连，保留已载入的部分' : '正在载入鲸鱼女孩', shown)
+      })
+      return await inflate(packed)
+    } catch {
+      if (boot.stopped) return
     }
-    x.onerror = x.ontimeout = x.onabort = () => reject(Error('NET'))
-    x.onload = () => {
-      if (x.status !== 200) return reject(Error('NET'))
+    // Old deployments may still be serving the original JSON alone.
+    boot.stage('正在切换备用模型文件', shown)
+    let failure = 'NET'
+    for (const path of ['./assets/asset.json?v=__FULL__', './assets/asset.json']) {
       try {
-        const a = JSON.parse(x.responseText)
-        if (!a.data || !a.images?.length) throw Error()
-        resolve(a)
-      } catch {
-        reject(Error('DATA'))
+        return await readFull(path, __LARGE_BYTES__, '__FULL__', session.signal, (p) =>
+          boot.stage('正在载入完整模型', shown + Math.floor((55 - shown) * p)),
+        )
+      } catch (error) {
+        if (boot.stopped) return
+        if (error.message === 'DATA' || error instanceof SyntaxError) failure = 'DATA'
       }
     }
-    x.send()
-  })
+    throw Error(failure)
+  } finally {
+    document.removeEventListener('stoptide', stop)
+  }
 }
 async function unzip(s) {
   const raw = atob(s),
     bytes = new Uint8Array(raw.length)
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+  return inflate(bytes)
+}
+async function inflate(bytes) {
   if (typeof DecompressionStream === 'function') {
     try {
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
@@ -70,6 +83,7 @@ export async function prepare() {
   await atStage('正在载入鲸鱼女孩', 20)
   const asset = await fetchAsset()
   if (boot.stopped) return
+  if (!asset?.data || !asset.images?.length) throw Error('DATA')
   await atStage('正在展开角色模型', 57)
   let geo
   try {
