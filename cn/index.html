@@ -1,0 +1,1487 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#040e28">
+<title>鲸落星海</title>
+<meta name="description" content="跟随鲸鱼女孩穿过珊瑚花园、翡翠藻林与沉星古城，在星海中聆听巨鲸的应答。">
+<meta property="og:title" content="鲸落星海">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:description" content="一场可以自由游动的 3D 海底旅程。戴上耳机，轻触巨鲸，听它从星海深处回应。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20fill%3D%22none%22%20stroke%3D%22%23edda9d%22%20stroke-width%3D%221.45%22%3E%0A%3Cpath%20d%3D%22M50%2019A24.5%2024.5%200%200%200%206%2032M7%2042c4%2010%2014%2016%2025%2016%2014%200%2026-11%2026-26%22%20opacity%3D%22.73%22%2F%3E%0A%3Cpath%20d%3D%22M5%2034c5-7%2014-9%2024-5%209%204%2017%203%2021-5-6%200-9-4-11-9%207%201%2011%202%2013%206%201-5%205-9%2010-11-1%207-3%2012-9%2014-2%2014-13%2024-28%2024C16%2048%208%2044%205%2037Q22%2042%2033%2036M24%2042c6-3%2013-4%2020-9-2%205-6%209-12%2012M11%2041c4%203%209%204%2014%204%22%2F%3E%0A%3Ccircle%20cx%3D%2217.5%22%20cy%3D%2234%22%20r%3D%221.25%22%20fill%3D%22%23edda9d%22%20stroke%3D%22none%22%2F%3E%0A%3Cpath%20d%3D%22m26%208%201.6%206.4L34%2016l-6.4%201.6L26%2024l-1.6-6.4L18%2016l6.4-1.6ZM36%2021v5m-2.5-2.5h5M50%2046v8m-4-4h8%22%20fill%3D%22%23edda9d%22%20stroke-width%3D%22.95%22%2F%3E%3C%2Fsvg%3E">
+<link rel="canonical" href="https://arkturra.github.io/whalefall-starsea/">
+<meta property="og:url" content="https://arkturra.github.io/whalefall-starsea/">
+<meta property="og:image" content="https://arkturra.github.io/whalefall-starsea/cover.jpg">
+<meta property="og:image:width" content="1536">
+<meta property="og:image:height" content="864">
+<meta property="og:image:alt" content="鲸鱼女孩与巨鲸一同游过星河">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="鲸落星海">
+<meta name="twitter:image" content="https://arkturra.github.io/whalefall-starsea/cover.jpg"><base href="../"><link rel="preload" as="fetch" crossorigin referrerpolicy="no-referrer" href="https://cdn.osyb.cn/gh/Arkturra/whalefall-starsea@69ffea7401605446fe7545f93aedaf6c510f95cc/assets/whale-d0227ee32c1c.bin">
+<style>* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --ink: #f0faff;
+  --gold: #ffe3a6;
+  --edge: clamp(22px, 3.1vw, 65px);
+  --gap: clamp(23px, 4.6vh, 64px);
+  --serif: 'STSong', 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  font:
+    14px 'Microsoft YaHei UI',
+    'PingFang SC',
+    sans-serif;
+  background: #01081c;
+  color: var(--ink);
+  user-select: none;
+}
+#ocean,
+#hud,
+#veil {
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  inset: 0;
+}
+#ocean {
+  -webkit-touch-callout: none;
+  touch-action: none;
+  cursor: grab;
+}
+#ocean:active {
+  cursor: grabbing;
+}
+#hud {
+  pointer-events: none;
+  transition: opacity 0.55s;
+  background: linear-gradient(180deg, #00102969, transparent 20%, transparent 76%, #00091d9e 100%);
+}
+#hud.clean {
+  opacity: 0;
+}
+#hud.clean * {
+  pointer-events: none;
+}
+button,
+input {
+  cursor: pointer;
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  letter-spacing: 0.075em;
+}
+[hidden] {
+  display: none !important;
+}
+button {
+  outline: none;
+  background: none;
+  border: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  gap: 9px;
+  transition:
+    color 0.3s,
+    background 0.3s,
+    border-color 0.3s,
+    box-shadow 0.3s,
+    transform 0.3s;
+  white-space: nowrap;
+}
+button:hover {
+  color: var(--gold);
+  background-color: #addbff17;
+}
+button:active {
+  transform: scale(0.95);
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 4px;
+}
+svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+header,
+#tools,
+footer,
+#return {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+header {
+  top: var(--gap);
+  left: var(--edge);
+  gap: 15px;
+  filter: drop-shadow(0 1px 7px #00244c);
+}
+#logo svg,
+#mark svg {
+  width: 55px;
+  height: 55px;
+  color: var(--gold);
+}
+h1 {
+  font: 500 clamp(20px, 1.75vw, 35px) / 1.2 var(--serif);
+  letter-spacing: 0.19em;
+  margin: 1px 0 7px;
+  color: #fff9eb;
+}
+small {
+  display: block;
+  font:
+    normal 10px/1.2 Georgia,
+    serif;
+  letter-spacing: 0.43em;
+  color: #eee4c8;
+}
+i {
+  font-style: normal;
+  margin-inline: 4px;
+  font-size: 9px;
+}
+.glass,
+.round {
+  background: linear-gradient(110deg, #061635aa, #0420417a);
+  border: 1px solid #b1def342;
+  border-radius: 48px;
+  box-shadow:
+    inset 0 1px 3px #b9efff0d,
+    0 6px 21px #000d2417;
+  backdrop-filter: blur(16px);
+}
+.round {
+  width: 42px;
+  height: 42px;
+  border-radius: 100%;
+  background-color: #081a361f;
+}
+.round:hover,
+.glass:is(button):hover {
+  background: #1c496779;
+  border-color: #d9f9ffa1;
+  box-shadow: 0 0 22px #92e8ff21;
+}
+#tools {
+  right: var(--edge);
+  top: calc(var(--gap) + 5px);
+  gap: 13px;
+}
+#tools svg {
+  width: 19px;
+  height: 19px;
+}
+#sound[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #ffe0a58c;
+}
+#depth {
+  position: absolute;
+  right: calc(var(--edge) - 2px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+  filter: drop-shadow(0 1px 3px #001934);
+  opacity: 0.89;
+}
+#depth:hover {
+  opacity: 1;
+}
+#depth svg {
+  width: 19px;
+  height: 19px;
+}
+#scale {
+  width: 40px;
+  height: clamp(115px, 20vh, 240px);
+  position: relative;
+}
+#ticks {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 3px);
+  width: 6px;
+  background: repeating-linear-gradient(180deg, #c4e8ffac 0px 1px, transparent 1px 5%);
+}
+#ticks:after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px -1px;
+  background: repeating-linear-gradient(to bottom, #d7efffde 0px 1px, transparent 1px 24.9%);
+}
+#level {
+  writing-mode: vertical-lr;
+  direction: ltr;
+  opacity: 0;
+  position: absolute;
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  touch-action: none;
+}
+#needle {
+  position: absolute;
+  top: 27%;
+  left: 7px;
+  width: 26px;
+  height: 1px;
+  background: var(--gold);
+  box-shadow: 0 0 6px #ffcc87;
+}
+#needle:before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 9px #ffc865;
+}
+#meters {
+  font:
+    16px Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+}
+em {
+  font:
+    12px Georgia,
+    serif;
+}
+footer {
+  bottom: var(--gap);
+  left: var(--edge);
+  right: var(--edge);
+  justify-content: space-between;
+}
+#camera,
+#song {
+  height: 48px;
+  padding: 0 21px;
+}
+#camera {
+  gap: 12px;
+}
+#camera > span:last-child svg {
+  height: 14px;
+  width: 14px;
+  transition: transform 0.34s;
+}
+#camera[aria-expanded='true'] > span:last-child svg {
+  transform: rotate(180deg);
+}
+#angle {
+  position: relative;
+}
+#views {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  padding: 8px;
+  border-radius: 20px;
+  width: 211px;
+  animation: rise 0.3s both;
+  background: #061632e8;
+}
+#views button {
+  justify-content: flex-start;
+  border-radius: 12px;
+  height: 45px;
+  width: 100%;
+  padding: 0 13px;
+  gap: 13px;
+  font-size: 14px;
+}
+#views svg:last-child {
+  margin-left: auto;
+  width: 16px;
+  opacity: 0;
+}
+#views button[aria-pressed='true'] {
+  color: var(--gold);
+}
+#views button[aria-pressed='true'] svg:last-child {
+  opacity: 1;
+}
+#times {
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  gap: 1px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 56px;
+}
+#times button {
+  width: clamp(86px, 7.6vw, 114px);
+  height: 44px;
+  border-radius: 36px;
+  color: #d9eaf4;
+  border: 1px solid transparent;
+}
+#times button:hover {
+  color: white;
+}
+#times button[aria-pressed='true'] {
+  border-color: #ffe6b461;
+  background: linear-gradient(140deg, #ffde9836, #e1c28d1c);
+  color: var(--gold);
+  box-shadow: 0 0 16px #f2c88714;
+}
+#times button[aria-pressed='true'] svg {
+  filter: drop-shadow(0 0 5px #ffcc9c69);
+}
+#magic {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#bubble {
+  width: 48px;
+  height: 48px;
+}
+#song {
+  border-color: #ffe4a877;
+  color: var(--gold);
+  background: linear-gradient(120deg, #364260ae, #372d36aa);
+  gap: 12px;
+}
+#song:hover,
+#song.call {
+  box-shadow: 0 0 26px #ffde9147;
+  background: #846d498a;
+}
+#song svg {
+  width: 24px;
+  height: 24px;
+}
+#toast {
+  position: absolute;
+  bottom: calc(var(--gap) + 76px);
+  width: max-content;
+  max-width: 98vw;
+  left: 50%;
+  transform: translate(-50%, 8px);
+  opacity: 0;
+  transition: 0.54s;
+  letter-spacing: 0.13em;
+  text-shadow:
+    0 1px 6px #000,
+    0 1px 12px #001236;
+  font-size: 13px;
+}
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#return {
+  right: var(--edge);
+  bottom: var(--gap);
+  opacity: 0.14;
+}
+#return:hover {
+  opacity: 1;
+}
+#guide {
+  border-radius: 28px;
+  background: linear-gradient(155deg, #0b3553ee, #050f29ee 66%);
+  padding: 28px 39px 24px;
+  width: min(416px, 91vw);
+  max-height: 93vh;
+  text-align: center;
+  color: #ecf6ff;
+  scrollbar-width: thin;
+  outline: none;
+}
+#guide[open] {
+  animation: rise 0.32s;
+}
+#guide::backdrop {
+  background: #000c25a1;
+  backdrop-filter: blur(6px);
+}
+#close {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  top: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+#close svg {
+  pointer-events: none;
+}
+#mark svg {
+  margin: auto;
+  width: 45px;
+  height: 45px;
+}
+h2 {
+  font: 23px var(--serif);
+  letter-spacing: 0.18em;
+  margin: 11px 0 20px;
+  color: #ffecc3;
+}
+.rows div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 41px;
+  border-top: 1px solid #9ccce41c;
+  letter-spacing: 0.03em;
+}
+.rows span {
+  color: #b6cfe4;
+  font-size: 13px;
+}
+kbd {
+  font:
+    12px Georgia,
+    sans-serif;
+  color: #d8e6f2;
+  display: inline-block;
+  background: #c7ecff0d;
+  padding: 3px 6px;
+  border: 1px solid #c9ecff36;
+  border-radius: 5px;
+}
+.dive {
+  margin: 17px auto 19px;
+  padding: 10px 21px;
+  font-size: 13px;
+  border-radius: 23px;
+  border: 1px solid #ffdd914a;
+  color: var(--gold);
+}
+p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.8;
+  color: #90aabf;
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@media (max-width: 930px) {
+  #camera,
+  #song {
+    padding: 0 12px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  #magic {
+    gap: 8px;
+  }
+  #times button {
+    width: 76px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  #times svg {
+    width: 17px;
+  }
+  #camera > span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 750px), (max-height: 520px) {
+  :root {
+    --gap: 18px;
+    --edge: 16px;
+  }
+  #tools {
+    gap: 7px;
+    top: var(--gap);
+  }
+  header {
+    gap: 8px;
+  }
+  h1 {
+    font-size: 18px;
+    letter-spacing: 0.12em;
+    margin-bottom: 5px;
+  }
+  small {
+    font-size: 8px;
+    letter-spacing: 0.33em;
+  }
+  #logo svg {
+    width: 38px;
+    height: 38px;
+  }
+  .round,
+  #bubble,
+  #song,
+  #camera {
+    width: 37px;
+    height: 37px;
+  }
+  #times {
+    height: 43px;
+    padding: 3px;
+  }
+  #times button {
+    width: 66px;
+    height: 35px;
+    font-size: 12px;
+  }
+  #song span:last-child,
+  #viewName {
+    display: none;
+  }
+  #depth {
+    right: 5px;
+  }
+  #scale {
+    height: 100px;
+  }
+  #views {
+    width: 180px;
+  }
+  #views button {
+    height: 37px;
+    font-size: 12px;
+  }
+  #toast {
+    font-size: 11px;
+    bottom: calc(var(--gap) + 54px);
+  }
+}
+@media (max-width: 550px) {
+  #tools {
+    top: 72px;
+    right: 14px;
+    flex-direction: column;
+  }
+  #help {
+    order: -1;
+  }
+  #depth {
+    right: 12px;
+    top: 53%;
+  }
+  #times {
+    bottom: 0;
+  }
+  #times button {
+    width: 72px;
+  }
+  footer {
+    bottom: max(19px, env(safe-area-inset-bottom));
+    height: 99px;
+    align-items: flex-start;
+  }
+  #song span:last-child,
+  #viewName {
+    display: inline;
+  }
+  #camera,
+  #song {
+    width: auto;
+  }
+  #toast {
+    bottom: 145px;
+  }
+  #logo svg {
+    width: 42px;
+    height: 42px;
+  }
+  .rows div {
+    font-size: 12px;
+  }
+  .rows span {
+    font-size: 11px;
+  }
+  #guide {
+    padding: 25px;
+  }
+}
+#voyage {
+  position: absolute;
+  top: calc(var(--gap) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+#course {
+  display: flex;
+  gap: 1px;
+  align-items: center;
+  padding: 4px;
+  height: 45px;
+  letter-spacing: 0.05em;
+}
+#course button {
+  height: 35px;
+  border-radius: 25px;
+  font-size: 13px;
+  gap: 8px;
+  padding: 0 12px;
+}
+#zone > span:nth-child(4) {
+  transform: rotate(180deg);
+}
+#zone > span:nth-child(4) svg {
+  width: 12px;
+  height: 12px;
+}
+#trip {
+  font: 13px Georgia;
+  letter-spacing: 0.05em;
+  color: #f1edda;
+}
+#bearing {
+  color: var(--tint);
+  filter: drop-shadow(0 0 6px var(--tint));
+}
+#cruise[aria-pressed='true'] {
+  color: var(--gold);
+  background: #fff3bf21;
+}
+#cruise svg {
+  width: 15px;
+}
+#atlas {
+  border-radius: 22px;
+  background: linear-gradient(145deg, #0b2944f7, #071731f7);
+  padding: 10px;
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 55px;
+  box-shadow: 0 15px 42px #0004;
+}
+#atlas button {
+  font: 16px var(--serif);
+  letter-spacing: 0.1em;
+  border-radius: 13px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 15px 14px;
+  gap: 12px;
+}
+#atlas small {
+  margin-top: 6px;
+  font: 11px 'Microsoft YaHei UI';
+  color: #a7c9de;
+  letter-spacing: 0.03em;
+}
+#stroke {
+  height: 45px;
+  padding: 0 15px;
+}
+#angle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-direction: row-reverse;
+}
+#jump {
+  background: radial-gradient(ellipse at top, #0a425d, #030921);
+  opacity: 0;
+  transition: 0.42s;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#jump.cover {
+  opacity: 1;
+  pointer-events: auto;
+  transition: 0.34s;
+}
+@media (max-width: 1090px) {
+  #stroke {
+    width: 45px;
+  }
+  #styleName {
+    display: none;
+  }
+  #voyage {
+    left: 53%;
+  }
+}
+@media (max-width: 900px) {
+  #cruiseText {
+    display: none;
+  }
+  #course button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 700px) {
+  #voyage {
+    left: var(--edge);
+    transform: none;
+    top: 69px;
+  }
+  #atlas {
+    left: 0;
+    transform: none;
+  }
+  #atlas button {
+    padding: 11px 8px;
+    font-size: 14px;
+  }
+  #atlas small {
+    font-size: 10px;
+  }
+  #course {
+    height: 38px;
+  }
+  #course button {
+    height: 30px;
+  }
+  #stroke {
+    width: 37px;
+    height: 37px;
+  }
+  #views {
+    left: 0;
+  }
+  #angle {
+    gap: 6px;
+  }
+  #tools {
+    z-index: 1;
+  }
+}
+@media (max-height: 500px) {
+  #voyage {
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #atlas {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #views {
+    left: 0;
+  }
+  #stroke {
+    height: 37px;
+    width: 37px;
+  }
+  #tools {
+    top: 15px;
+  }
+}
+@media (max-width: 550px) {
+  #atlas {
+    max-width: calc(100vw - 71px);
+    overflow: auto;
+    grid-template-columns: 1fr;
+    max-height: 49vh;
+  }
+}
+
+#mixer,
+#wake {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(var(--gap) + 55px);
+  right: var(--edge);
+  border-radius: 18px;
+  z-index: 4;
+}
+#wake {
+  font-size: 12px;
+  padding: 8px 16px;
+  color: #ffedb6;
+}
+#mixer {
+  padding: 19px 21px;
+  background: linear-gradient(145deg, #0b2c46f5, #06132ef5);
+  width: min(304px, calc(100vw - 32px));
+  max-height: calc(100vh - 105px);
+  overflow: auto;
+}
+#mixer div,
+#mixer label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 7px;
+  letter-spacing: 0.065em;
+}
+#mixer strong {
+  font: 18px var(--serif);
+  letter-spacing: 0.18em;
+}
+#mixer div {
+  margin-bottom: 18px;
+}
+#mixer button {
+  color: var(--gold);
+  font-size: 12px;
+  padding: 6px 9px;
+  border: 1px solid #ffecb64a;
+  border-radius: 12px;
+}
+#mixer output {
+  color: #b1def3;
+  font: 14px Georgia;
+}
+#mixer input {
+  accent-color: #a4ebf8;
+  width: 100%;
+  margin: 2px 0 17px;
+  height: 12px;
+}
+#mixer input:last-child {
+  margin-bottom: 3px;
+}
+#sound.live {
+  color: var(--gold);
+}
+#atlas button:last-child {
+  grid-column: 1/-1;
+}
+@media (max-width: 550px) {
+  #wake {
+    top: 121px;
+    left: 15px;
+    right: auto;
+  }
+  #mixer {
+    top: 114px;
+    max-height: calc(100vh - 135px);
+  }
+}
+@media (max-width: 355px) {
+  #logo {
+    display: none;
+  }
+}
+
+.routes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.routes a,
+.routes button {
+  font: 13px sans-serif;
+  color: #e7f4ff;
+  letter-spacing: 0.05em;
+  border: 1px solid #94d6fc66;
+  background: #00132e99;
+  border-radius: 32px;
+  padding: 10px 16px;
+  text-decoration: none;
+}
+.routes a {
+  color: var(--gold);
+  border-color: #ffdd918a;
+  background-color: #4d4e5454;
+}
+
+#monitor {
+  margin: 4px auto 10px;
+  color: #a5e3f7;
+  font-size: 12px;
+  padding: 7px 12px;
+}
+#monitor[aria-pressed='true'] {
+  color: var(--gold);
+}
+#glimmers i {
+  margin: 0;
+}
+@media (max-height: 500px) {
+  #mark {
+    display: none;
+  }
+  #guide {
+    max-height: 92dvh;
+  }
+  #guide h2 {
+    margin-top: 0;
+  }
+  #tools {
+    right: max(13px, env(safe-area-inset-right));
+  }
+  header {
+    left: max(13px, env(safe-area-inset-left));
+  }
+  footer {
+    bottom: max(13px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 680px) and (max-height: 500px) {
+  #logo,
+  header small {
+    display: none;
+  }
+  #times button {
+    width: 46px;
+  }
+  #times button svg {
+    display: none;
+  }
+}
+@media (max-width: 550px) and (max-height: 670px) and (orientation: portrait) {
+  #depth {
+    top: 60%;
+  }
+  #scale {
+    height: 68px;
+  }
+}
+@media (max-width: 430px) {
+  #stats {
+    font-size: 10px;
+    top: 27%;
+  }
+}
+#gallery,
+#postcard,
+#glimmers {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+#gallery {
+  background: radial-gradient(ellipse at top, #09335a, #020a1d);
+  z-index: 31;
+  isolation: isolate;
+}
+#postcard {
+  object-fit: cover;
+  z-index: -2;
+}
+#glimmers {
+  background: linear-gradient(transparent 50%, #020c22ee);
+  z-index: -1;
+}
+#glimmers i {
+  position: absolute;
+  bottom: -6px;
+  width: 3px;
+  height: 3px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 7px 1px #6ddff8;
+  animation: glint 10s linear infinite;
+}
+@keyframes glint {
+  from {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.79;
+  }
+  to {
+    transform: translate(5vw, -102vh);
+    opacity: 0;
+  }
+}
+#caption {
+  position: absolute;
+  text-align: center;
+  bottom: max(5vh, env(safe-area-inset-bottom));
+  width: 100%;
+  padding: 0 16px;
+  letter-spacing: 0.25em;
+  text-shadow: 0 2px 8px #000;
+}
+#caption h2 {
+  font-size: 30px;
+  margin: 7px 0;
+}
+#caption p {
+  margin: 0 auto 12px;
+  max-width: 32em;
+  font-size: 13px;
+  color: #ecfbff;
+  letter-spacing: 0.06em;
+}
+#stats {
+  position: fixed;
+  left: 0;
+  top: 32%;
+  z-index: 8;
+  pointer-events: none;
+  background: #010818c4;
+  padding: 6px;
+  color: #adefff;
+  font: 11px monospace;
+}
+@media (max-aspect-ratio: 1/1) {
+  #postcard {
+    object-fit: contain;
+    object-position: 50% 27%;
+  }
+}
+@media (max-height: 480px) {
+  #caption h2 {
+    font-size: 20px;
+  }
+
+  #guide {
+    padding: 18px 30px;
+  }
+}
+@media (max-width: 380px) {
+  #angle {
+    gap: 4px;
+  }
+  #magic {
+    gap: 4px;
+  }
+  #song span:last-child {
+    display: none;
+  }
+  .routes {
+    gap: 6px;
+  }
+  .routes button,
+  .routes a {
+    padding: 10px 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #glimmers i {
+    animation: none;
+  }
+}
+
+/* A single deep blue field behind the original whale emblem. */
+#veil {
+  --star: #ffe1a1;
+  --title: clamp(36px, min(8.5vh, 12.5vw), 88px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: #043451;
+  text-align: center;
+  transition: opacity 0.74s ease-in-out;
+}
+#veil.out {
+  opacity: 0;
+  pointer-events: none;
+}
+.overture {
+  width: 100%;
+  margin: auto;
+  padding: max(20px, env(safe-area-inset-top)) 18px max(6vh, env(safe-area-inset-bottom));
+}
+.sea-crest svg {
+  width: calc(var(--title) * 1.44);
+  height: auto;
+  margin: 0 auto clamp(18px, 3vh, 38px);
+  color: var(--star);
+  stroke-width: 1.15;
+  animation: drift-crest 3.2s ease-in-out infinite alternate;
+}
+@keyframes drift-crest {
+  from {
+    transform: translateY(2px);
+  }
+  to {
+    transform: translateY(-4px);
+  }
+}
+.sea-title {
+  display: inline-block;
+  font:
+    500 var(--title) / 1.18 'Songti SC',
+    'STSong',
+    'Noto Serif CJK SC',
+    SimSun,
+    serif;
+  letter-spacing: 0.27em;
+  padding-left: 0.27em;
+  white-space: nowrap;
+  color: #fff9e9;
+  background: linear-gradient(#fff 20%, #fff8ea 60%, #f4d398 100%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 16px #90e8ff28);
+}
+.sea-imprint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: clamp(7px, 1.3vh, 18px) auto 0;
+  font:
+    400 clamp(11px, calc(var(--title) * 0.202), 20px) / 1.2 Georgia,
+    'Times New Roman',
+    serif;
+  color: var(--star);
+  text-shadow: 0 0 12px #e8c47d70;
+  letter-spacing: 0.56em;
+  gap: 1.35em;
+}
+.sea-imprint i {
+  width: calc(var(--title) * 0.92);
+  height: 1px;
+  position: relative;
+  background: linear-gradient(to right, transparent, #ffe2a693);
+}
+.sea-imprint i::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  top: 50%;
+  right: 0;
+  background: var(--star);
+  transform: translate(50%, -50%) rotate(45deg);
+}
+.sea-imprint i:last-child {
+  transform: rotate(180deg);
+  margin-left: -0.56em;
+}
+.descent {
+  width: min(74vw, clamp(244px, calc(4.9 * var(--title)), 426px));
+  margin: clamp(34px, 7vh, 98px) auto 0;
+}
+#soundings {
+  position: relative;
+  height: 1px;
+  background: #86c2e455;
+}
+#waterline {
+  position: relative;
+  width: 0;
+  height: 100%;
+  transition: width 0.36s ease-out;
+  background: linear-gradient(90deg, #86d6ff94, #a9ecff 40%, var(--star));
+  box-shadow: 0 0 8px #84deffa6;
+}
+#waterline svg {
+  position: absolute;
+  height: 20px;
+  width: 20px;
+  top: calc(50% - 10px);
+  right: -10px;
+  fill: #fff2c9;
+  stroke: none;
+  filter: drop-shadow(0 0 4px #ffd081) drop-shadow(0 0 9px #ffda9e);
+  animation: beacon 1.15s ease-in-out infinite alternate;
+}
+@keyframes beacon {
+  from {
+    transform: scale(0.75);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+.dive-label {
+  margin-top: clamp(13px, 2vh, 25px);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #c9e4fc;
+  font-size: clamp(13px, 1.64vh, 17px);
+  letter-spacing: 0.16em;
+  line-height: 1.6;
+}
+#percent {
+  font:
+    400 1.14em/1 Georgia,
+    serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--star);
+  letter-spacing: 0.06em;
+}
+.listen-note {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  inset-inline: 0;
+  margin: auto;
+  width: fit-content;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid #a8c7de4a;
+  background: #001c3270;
+  bottom: max(5.5%, calc(14px + env(safe-area-inset-bottom)));
+  font-size: clamp(12px, 1.5vh, 15px);
+  letter-spacing: 0.17em;
+  color: #a8c7de;
+  gap: 0.8em;
+}
+.listen-note:hover, .listen-note:focus-visible {
+  color: var(--star);
+  border-color: var(--star);
+}
+#veil.out .listen-note {
+  pointer-events: none;
+}
+.listen-note svg {
+  width: 1.35em;
+  height: 1.35em;
+  stroke-width: 1.45;
+}
+#veil.recovery .listen-note,
+#veil.failed #soundings,
+#veil.failed #percent {
+  display: none;
+}
+#veil.recovery .descent {
+  margin-top: 4vh;
+}
+#veil.failed .descent {
+  width: min(92%, 480px);
+}
+#veil.failed .dive-label {
+  justify-content: center;
+}
+#hint,
+.overture noscript {
+  display: block;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 0 16px;
+  color: #c5e2f4;
+  letter-spacing: 0.06em;
+}
+#retry button {
+  min-height: 42px;
+  background: #00152f99;
+  padding-inline: 22px;
+}
+#again {
+  color: #ffe3a6;
+  border-color: #ffdd918a;
+}
+#retry button:hover,
+#retry button:focus-visible {
+  background: #17417b;
+}
+@media (max-height: 540px) {
+  #veil {
+    --title: clamp(28px, 10vh, 48px);
+  }
+  .overture {
+    padding-block: 14px;
+  }
+  .descent {
+    margin-top: 8vh;
+  }
+  .sea-crest svg {
+    width: calc(var(--title) * 1.34);
+    margin-bottom: 14px;
+  }
+  .listen-note,
+  #veil.recovery .sea-crest {
+    display: none;
+  }
+  #veil.recovery #hint {
+    margin: 5px auto 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #veil,
+  #waterline {
+    transition: none;
+  }
+  #waterline svg,
+  .sea-crest svg {
+    animation: none;
+  }
+}
+</style></head>
+<body>
+<canvas id="ocean" aria-label="鲸落星海 · 三维互动海域"></canvas>
+<div id="hud">
+<header>
+<div id="logo"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.45">
+<path d="M50 19A24.5 24.5 0 0 0 6 32M7 42c4 10 14 16 25 16 14 0 26-11 26-26" opacity=".73"/>
+<path d="M5 34c5-7 14-9 24-5 9 4 17 3 21-5-6 0-9-4-11-9 7 1 11 2 13 6 1-5 5-9 10-11-1 7-3 12-9 14-2 14-13 24-28 24C16 48 8 44 5 37Q22 42 33 36M24 42c6-3 13-4 20-9-2 5-6 9-12 12M11 41c4 3 9 4 14 4"/>
+<circle cx="17.5" cy="34" r="1.25" fill="currentColor" stroke="none"/>
+<path d="m26 8 1.6 6.4L34 16l-6.4 1.6L26 24l-1.6-6.4L18 16l6.4-1.6ZM36 21v5m-2.5-2.5h5M50 46v8m-4-4h8" fill="currentColor" stroke-width=".95"/></svg></div>
+<div><h1>鲸落星海</h1><small>WHALEFALL</small></div>
+</header>
+<div id="voyage">
+<div class="glass" id="course">
+<button id="zone" title="海域图鉴 · N 前往下一片海域"><span id="bearing" data-icon="compass"></span><span id="biome">绯珊花园</span><span id="trip">0 m</span><span data-icon="up"></span></button>
+<button id="cruise" title="切换自动巡游 · G"><span id="cruiseIcon"></span><span id="cruiseText">自动巡游</span></button>
+</div>
+<div id="atlas" class="glass" hidden></div>
+</div>
+<nav id="tools">
+<button id="sound" class="round" title="声音设置 · M 静音" aria-label="声音设置" aria-expanded="false" data-icon="sound"></button>
+<button id="capture" class="round" title="保存无界面画面 · P" aria-label="保存画面" data-icon="lens"></button>
+<button id="fullscreen" class="round" title="全屏 · F" aria-label="全屏" data-icon="full"></button>
+<button id="help" class="round" title="探索指南 · H" aria-label="探索指南" data-icon="help"></button>
+</nav>
+<button id="wake" class="glass" hidden>点击开启声音</button>
+<section id="mixer" aria-label="海底声景" class="glass" hidden>
+<div><strong>海底声景</strong><button id="mute">静音 · M</button></div>
+<label for="whales">鲸声 <output id="whalesNum">55%</output></label>
+<input type="range" aria-label="鲸声音量" id="whales" value="55" min="0" max="100">
+<label for="waves">深海白噪 <output id="wavesNum">32%</output></label>
+<input type="range" aria-label="深海白噪音量" id="waves" value="32" min="0" max="100">
+</section>
+<div id="depth" title="沿刻度滑动，改变水深">
+<span data-icon="water"></span>
+<div id="scale"><div id="ticks"></div><div id="needle"></div><input id="level" aria-label="水深，米" type="range" min="3" max="120" value="35"></div>
+<output id="meters">35 <em>m</em></output>
+</div>
+<footer>
+<div id="angle"><button id="stroke" class="glass" title="切换泳姿 · T"><span data-icon="swim"></span><span id="styleName">自由变换</span></button><div id="views" class="glass" hidden></div>
+<button class="glass" id="camera" title="选择镜头 · C" aria-expanded="false"><span id="viewIcon" data-icon="cine"></span><span id="viewName">横幅跟游</span><span data-icon="up"></span></button></div>
+<div class="glass" id="times" role="group" aria-label="时光"></div>
+<div id="magic">
+<button id="bubble" class="round" title="释放气泡 · B" aria-label="释放气泡" data-icon="bubble"></button>
+<button id="song" title="鲸歌共鸣 · 空格" class="glass"><span data-icon="song"></span><span>鲸歌共鸣</span></button>
+</div>
+</footer>
+<div id="toast" role="status"></div>
+</div>
+<button id="return" class="round" aria-label="显示界面" data-icon="eye" title="显示界面 · Tab" hidden></button>
+<dialog id="guide" class="glass">
+<button id="close" aria-label="关闭" data-icon="close"></button>
+<div id="mark"></div>
+<h2>探索指南</h2>
+<button id="monitor" aria-pressed="false">显示帧率</button>
+<div class="rows">
+<div>引来银鱼 <span>轻点水面</span></div>
+<div>聆听鲸歌 <span>点击巨鲸 或 <kbd>空格</kbd></span></div>
+<div>前进 · 停游 · 加速 <span><kbd>W</kbd> <kbd>S</kbd> <kbd>Shift</kbd></span></div>
+<div>转向 · 上浮 / 下潜 <span><kbd>A D</kbd>　<kbd>Q E</kbd></span></div>
+<div>自动巡游 · 换泳姿 <span><kbd>G</kbd>　<kbd>T</kbd></span></div>
+<div>声景开关 <span><kbd>M</kbd></span></div>
+<div>下一海域 · 气泡 <span><kbd>N</kbd>　<kbd>B</kbd></span></div>
+<div>长按直游 <span>左右转向 · 上下浮潜</span></div>
+<div>环视 · 缩放 <span>拖动画面 · 滚轮 / 双指</span></div>
+<div>时光 · 镜头 · 追踪 <span><kbd>1 – 4</kbd> · <kbd>C</kbd> · <kbd>V</kbd></span></div>
+<div>纯净画面 · 保存 <span><kbd>Tab</kbd> · <kbd>P</kbd></span></div>
+<div>暂停 · 回到原位 <span><kbd>K</kbd> · <kbd>R</kbd></span></div>
+</div>
+<button class="dive" id="clean">进入纯净画面</button>
+<p>角色设计参考 ZipZipPipe　模型 Akazure / 银月风尘<br>仅供非商业欣赏</p>
+</dialog>
+<div id="jump"></div>
+<output id="stats" hidden></output>
+<section id="gallery" hidden>
+  <img id="postcard" alt="鲸落星海画廊">
+  <div id="glimmers"></div>
+  <div id="caption"><span>鲸落星海　 /　画廊</span><h2 id="place"></h2>
+  <p id="galleryReason"></p>
+  <div class="routes"><button id="next">下一幅</button><a id="backTo3D" href="?quality=high">重试 3D</a></div></div>
+</section>
+<div id="veil" aria-label="正在潜入鲸落星海">
+  <div class="overture">
+    <div class="sea-crest" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#edda9d" stroke-width="1.45">
+<path d="M50 19A24.5 24.5 0 0 0 6 32M7 42c4 10 14 16 25 16 14 0 26-11 26-26" opacity=".73"/>
+<path d="M5 34c5-7 14-9 24-5 9 4 17 3 21-5-6 0-9-4-11-9 7 1 11 2 13 6 1-5 5-9 10-11-1 7-3 12-9 14-2 14-13 24-28 24C16 48 8 44 5 37Q22 42 33 36M24 42c6-3 13-4 20-9-2 5-6 9-12 12M11 41c4 3 9 4 14 4"/>
+<circle cx="17.5" cy="34" r="1.25" fill="#edda9d" stroke="none"/>
+<path d="m26 8 1.6 6.4L34 16l-6.4 1.6L26 24l-1.6-6.4L18 16l6.4-1.6ZM36 21v5m-2.5-2.5h5M50 46v8m-4-4h8" fill="#edda9d" stroke-width=".95"/></svg></div>
+    <div class="sea-title">鲸落星海</div>
+    <div class="sea-imprint" aria-hidden="true"><i></i>WHALEFALL<i></i></div>
+    <div class="descent">
+      <div id="soundings" role="progressbar" aria-label="海域加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="waterline"><svg viewBox="0 0 28 28" aria-hidden="true">
+          <path d="M14 0Q15 12 26 14Q15 15 14 28Q13 15 2 14Q13 12 14 0Z"/>
+        </svg></div>
+      </div>
+      <div class="dive-label"><span id="status" role="status">正在潜入鲸落星海</span><span id="percent" aria-hidden="true">0%</span></div>
+    </div>
+    <p id="hint" hidden></p>
+    <div class="routes" id="retry" hidden>
+      <button id="again">重新载入</button><button id="photos">看画廊</button>
+    </div>
+    <noscript>请允许此网页运行 JavaScript 后重试。</noscript>
+  </div>
+  <button type="button" class="listen-note" id="listen">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2M6 12H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h1a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1Zm12 0h1a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-1a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/></svg>
+    <span id="listenText">轻触开启声音</span>
+  </button>
+</div>
+<script>(()=>{var C=["cover.jpg","assets/kelp.jpg","assets/sunset.jpg"];(function(){let e=n=>document.getElementById(n),h=new URLSearchParams(location.search),T=h.get("quality")==="gallery",t=window.dive={stopped:!1,debug:h.get("stats")==="1",stage:d,fail:f,ready:!1},p=C,b=["\u661F\u6D77\u76F8\u9047","\u7FE1\u7FE0\u85FB\u6797","\u66AE\u5149\u63A0\u5F71"],o=e("veil"),g=e("gallery"),l=e("hint"),L=e("soundings"),c=e("status"),k=matchMedia("(prefers-reduced-motion: reduce)").matches,a,r=0;e("hud").inert=!0;let y=new URL(location.href);y.searchParams.delete("quality"),e("backTo3D").href=y.href,e("again").onclick=()=>location.reload(),e("photos").onclick=()=>{g.hidden&&u("\u8FD9\u91CC\u6536\u5F55\u4E86\u4E09\u5E45\u6D77\u57DF\u5B9E\u666F\u3002")};function u(n){clearTimeout(a),t.stopped=!0,document.dispatchEvent(new Event("stoptide")),o.hidden=!0,e("hud").hidden=!0,e("ocean").hidden=!0,e("return").hidden=!0,e("jump").hidden=!0,e("stats").hidden=!0,e("guide").open&&e("guide").close(),g.hidden=!1,e("galleryReason").textContent=n;let i=0;function v(){e("postcard").src=p[i],e("postcard").alt=e("place").textContent=b[i],i=(i+1)%p.length}e("next").onclick=v,v();for(let s=0;s<35;s++){let x=document.createElement("i");x.style.cssText="left:"+s*33.7%100+"%;animation-delay:-"+s*.93+"s;animation-duration:"+(8+s%11)+"s",e("glimmers").appendChild(x)}}function d(n,i){t.stopped||t.ready||i<r||(r=i,c.textContent!==n&&(c.textContent=n),L.setAttribute("aria-valuenow",r),e("waterline").style.width=r+"%",e("percent").textContent=r+"%")}function m(n){o.classList.add("recovery"),l.hidden=!1,l.textContent=n,e("retry").hidden=!1}function f(n,i="START"){t.stopped||(clearTimeout(a),t.stopped=!0,document.dispatchEvent(new Event("stoptide")),o.hidden=!1,o.classList.remove("out"),e("guide").open&&e("guide").close(),o.classList.add("failed"),e("hud").inert=!0,c.textContent=n,m(i+"\u3000\xB7\u3000\u8BF7\u91CD\u8BD5\uFF0C\u6216\u5148\u6B23\u8D4F\u753B\u5ECA"))}if(t.finish=()=>{t.stopped||(clearTimeout(a),d("\u6D77\u57DF\u5DF2\u5C31\u7EEA",100),t.ready=!0,e("hud").inert=!1,e("retry").hidden=l.hidden=!0,o.classList.add("out"),setTimeout(()=>{t.stopped||(o.hidden=!0)},k?0:800))},addEventListener("error",n=>{!t.ready&&n.filename===location.href&&f("\u542F\u52A8\u7A0B\u5E8F\u9047\u5230\u95EE\u9898\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5","SCRIPT")}),T){u("\u4E09\u5E45\u6765\u81EA\u65C5\u9014\u4E2D\u7684\u6D77\u57DF\u5B9E\u666F\u3002");return}let w=e("ocean");w.addEventListener("webglcontextlost",n=>{n.preventDefault(),f("\u56FE\u5F62\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u5173\u95ED\u5360\u7528\u663E\u5B58\u7684\u9875\u9762\u540E\u91CD\u8BD5","GPU")}),d("\u6B63\u5728\u68C0\u67E5\u56FE\u5F62\u652F\u6301",5);for(let n of["high-performance","default"]){try{t.gl=w.getContext("webgl2",{alpha:!1,antialias:!1,stencil:!1,powerPreference:n})}catch{}if(t.gl)break}if(!t.gl){u("\u6D4F\u89C8\u5668\u672A\u80FD\u542F\u52A8 WebGL 2\u3002\u8BF7\u68C0\u67E5\u56FE\u5F62\u52A0\u901F\u5E76\u91CD\u542F\u6D4F\u89C8\u5668\uFF0C\u518D\u8BD5 3D\u3002");return}e("listen").onclick=()=>{if(!(t.stopped||t.earlyAudio))try{let n=window.AudioContext||window.webkitAudioContext;t.earlyAudio=new n,t.earlyAudio.resume().catch(()=>{}),e("listenText").textContent="\u6B63\u5728\u5524\u9192\u6D77\u58F0"}catch{}},a=setTimeout(()=>{t.ready||t.stopped||m("\u8F7D\u5165\u65F6\u95F4\u8F83\u957F\uFF0C\u53EF\u4EE5\u7EE7\u7EED\u7B49\u5F85\u6216\u91CD\u8BD5")},12e3),d("\u6B63\u5728\u5524\u9192\u6D77\u6D0B",12)})();})();
+</script>
+
+<script>if (!window.dive.stopped) { (()=>{var s=["https://cdn.jsdmirror.cn/gh/Arkturra/whalefall-starsea@main/cn/sea.js?v=ef7a65595791","./cn/sea.js?v=ef7a65595791"];var r=window.dive,i=s,o=0,t=0;function n(){if(r.started||r.stopped)return;if(o===i.length){t||r.fail("\u6D77\u57DF\u8D44\u6E90\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5","NET");return}let e=document.createElement("script");e.integrity="sha384-2WXpmYcLh8oYF9PLEBUWVHZr6d0QPIxKpQNXw+9UnhLkleu11/TDUb9grjnYSgNx",e.crossOrigin="anonymous",e.referrerPolicy="no-referrer",e.src=i[o++],t++,e.onerror=()=>{t--,n()},document.head.appendChild(e)}n();setTimeout(n,2200);setTimeout(()=>{!r.started&&!r.stopped&&r.fail("\u6D77\u57DF\u8D44\u6E90\u4E0B\u8F7D\u8D85\u65F6\uFF0C\u8BF7\u91CD\u8BD5","NET")},3e4);})();
+ }</script>
+<!--
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+</body></html>

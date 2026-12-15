@@ -2,7 +2,7 @@
 
 从绯珊花园出发，沿着光柱穿过翡翠藻林和沉星古城。越过月伞秘境，巨鲸会带你游入星河。
 
-**[进入海域](https://arkturra.github.io/whalefall-starsea/)**　·　[实景画廊](https://arkturra.github.io/whalefall-starsea/?quality=gallery)
+**[进入海域](https://arkturra.github.io/whalefall-starsea/)**　·　[国内加速入口](https://arkturra.github.io/whalefall-starsea/cn/)　·　[实景画廊](https://arkturra.github.io/whalefall-starsea/?quality=gallery)
 
 [![鲸鱼女孩和巨鲸游过星河](cover.jpg)](https://arkturra.github.io/whalefall-starsea/)
 
@@ -28,6 +28,8 @@
 切到「微距特写」，拖动到角色前侧，可以观察手腕随前臂翻转、掌心拢水和十指逐渐伸展。按 B 或点气泡按钮，左手会先轻轻收拢，再从食指尖释放气泡。按空格召唤鲸歌，双手会先后舒展开。
 
 ## 如果无法进入
+
+- 国内加速入口只从原站读取小型启动页，随后通过 JSDMirror 与渝伴 CDN 加载渲染程序和高清模型。浏览器通过 SHA-384 校验程序，模型通过 SHA-256 校验。加速服务缓慢或文件校验失败时会尝试备用线路或原站。普通入口和离线版保持原有加载方式。
 
 - 网页优先从本站预载无损压缩的高清模型。原站下载持续缓慢时会尝试 GitHub Raw 和 jsDelivr 上相同版本的模型，校验 SHA-256 后采用最先完成的文件，取消多余的请求。外部线路不发送凭据或来源网址。旧版完整文件和分段文件保留在本站作为备用。离线版无需网络。
 - 星光进度条显示角色下载、贴图解码和场景绘制的进度。首帧就绪后自动进入海底。超过 12 秒可以继续等待、重试或先看画廊。

@@ -4,6 +4,8 @@ const http = require('node:http'),
 const port = Number(process.env.PORT || 4173)
 const resources = {
   'index.html': 'text/html;charset=utf-8',
+  'cn/index.html': 'text/html;charset=utf-8',
+  'cn/sea.js': 'text/javascript;charset=utf-8',
   'cover.jpg': 'image/jpeg',
   'assets/sunset.jpg': 'image/jpeg',
   'assets/kelp.jpg': 'image/jpeg',
@@ -20,7 +22,8 @@ const resources = {
 }
 http
   .createServer((req, res) => {
-    const name = req.url.split('?')[0].slice(1) || 'index.html'
+    const route = req.url.split('?')[0].slice(1)
+    const name = route === 'cn/' ? 'cn/index.html' : route || 'index.html'
     if (!Object.hasOwn(resources, name)) return res.writeHead(404).end()
     const file = path.join(__dirname, '..', name)
     fs.stat(file, (err, s) => {

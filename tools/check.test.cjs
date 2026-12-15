@@ -11,6 +11,23 @@ const web = read('index.html')
 const files = ['assets/asset.json']
 const model = (f) => JSON.parse(gunzipSync(Buffer.from(JSON.parse(read(f)).data, 'base64')))
 const [full] = files.map(model)
+test('accelerated entry verifies the renderer and preloads the matching original model', () => {
+  const page = read('cn/index.html')
+  const engine = read('cn/sea.js')
+  const sri = 'sha384-' + createHash('sha384').update(engine).digest('base64')
+  assert.ok(page.includes(sri))
+  assert.ok(page.includes('cdn.jsdmirror.cn/gh/Arkturra/whalefall-starsea@main/cn/sea.js'))
+  assert.ok(page.includes('./cn/sea.js?v='))
+  assert.ok(Buffer.byteLength(page) < 50000)
+  const [, preload] = page.match(/as="fetch"[^>]+href="([^"]+)"/)
+  assert.ok(engine.includes(preload))
+  const file = 'assets/' + preload.split('/').pop()
+  const hash = createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', file))).digest('hex')
+  for (const program of [engine, web]) {
+    assert.ok(program.includes(hash))
+    assert.ok(program.includes('./' + file))
+  }
+})
 test('a stationary touch keeps the current course, even near either edge', async () => {
   const { beginPress, advancePress, movePress, pressCourse } = await import('../src/steering.js')
   const state = { heading: 1.83, height: 0.24 }

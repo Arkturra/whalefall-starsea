@@ -27,7 +27,10 @@ async function fetchAsset() {
   const delayed = new Promise((resolve) => {
     startBackup = resolve
   })
-  const routes = modelRoutes(__COMPACT__, location.hostname)
+  const routes =
+    __FAST_ROUTES__ && globalThis.crypto && globalThis.crypto.subtle
+      ? __FAST_ROUTES__
+      : modelRoutes(__COMPACT__, location.hostname)
   function restartTimer() {
     clearTimeout(timer)
     timer = setTimeout(startBackup, routes.length > 1 ? 8500 : 3800)

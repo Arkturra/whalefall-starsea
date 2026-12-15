@@ -45,7 +45,7 @@ async function build() {
     fs.writeFileSync(path.join(root, file), bytes)
     urls[name] = './' + file + '?v=' + tag(bytes)
   }
-  const app = bundle('main.js', {
+  const definitions = {
     __TRACKS__: JSON.stringify(urls),
     __AUDIO_WORKER__: JSON.stringify(bundle('sound-worker.js')),
     __COMPACT__: JSON.stringify({
@@ -55,7 +55,13 @@ async function build() {
     }),
     __MODEL_PARTS__: JSON.stringify(parts),
     __LARGE_BYTES__: String(Buffer.byteLength(full)),
-  }).replaceAll('__FULL__', tag(full))
+  }
+  const application = (routes) =>
+    bundle('main.js', {
+      ...definitions,
+      __FAST_ROUTES__: JSON.stringify(routes),
+    }).replaceAll('__FULL__', tag(full))
+  const app = application(null)
   const base = process.env.SITE_URL || 'https://arkturra.github.io/whalefall-starsea/'
   const url = new URL('./', base.endsWith('/') ? base : base + '/').href
   const template = source('src/index.html')
@@ -76,7 +82,7 @@ async function build() {
     '<meta name="twitter:image" content="' + url + 'cover.jpg">',
   ].join('\n')
   const license = ['THREE-LICENSE.txt', 'FFLATE-LICENSE.txt'].map(source).join('\n')
-  function page(offline) {
+  function page(offline, delivery) {
     const paths = ['cover.jpg', 'assets/kelp.jpg', 'assets/sunset.jpg']
     const photos = offline
       ? paths.map((f) => 'data:image/jpeg;base64,' + fs.readFileSync(path.join(root, f)).toString('base64'))
@@ -99,15 +105,49 @@ async function build() {
       .replace('/*STYLE*/', () => css)
       .replace('/*BOOT*/', () => script(boot))
       .replace('<!--DATA-->', () => data)
-      .replace('/*APP*/', () => script(app))
+      .replace('/*APP*/', () => script(delivery ? delivery.start : app))
       .replace(
         '<!--SHARE-->',
-        () => share + (offline ? '' : '\n<link rel="preload" as="fetch" crossorigin href="./' + file + '">'),
+        () =>
+          share +
+          (delivery
+            ? delivery.head
+            : offline
+              ? ''
+              : '\n<link rel="preload" as="fetch" crossorigin href="./' + file + '">'),
       )
       .replace('<!--LICENSE-->', () => license)
   }
   const web = page(false)
   fs.writeFileSync(path.join(root, 'index.html'), web)
+  // Keep the original site self-contained. Only /cn/ opts in to the two public proxies.
+  const cdn = 'https://cdn.jsdmirror.cn/gh/Arkturra/whalefall-starsea@'
+  const revision = '69ffea7401605446fe7545f93aedaf6c510f95cc/'
+  const mirrors =
+    hash === 'd0227ee32c1c'
+      ? [
+          'https://cdn.osyb.cn/gh/Arkturra/whalefall-starsea@' + revision + file,
+          cdn + revision + file,
+          './' + file,
+        ]
+      : null
+  const engine =
+    'if (!window.dive.stopped && !window.dive.started) {window.dive.started=true;\n' +
+    application(mirrors) +
+    '\n}\n'
+  const integrity = 'sha384-' + createHash('sha384').update(engine).digest('base64')
+  const entry = 'cn/sea.js?v=' + tag(engine)
+  const start = bundle('delivery.js', {
+    __SRI__: JSON.stringify(integrity),
+    __SCRIPTS__: JSON.stringify([cdn + 'main/' + entry, './' + entry]),
+  })
+  const head =
+    '<base href="../"><link rel="preload" as="fetch" crossorigin referrerpolicy="no-referrer" href="' +
+    (mirrors ? mirrors[0] : './' + file) +
+    '">'
+  fs.mkdirSync(path.join(root, 'cn'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'cn/sea.js'), engine)
+  fs.writeFileSync(path.join(root, 'cn/index.html'), page(false, { start, head }))
   console.log(
     'Web',
     Buffer.byteLength(web),
